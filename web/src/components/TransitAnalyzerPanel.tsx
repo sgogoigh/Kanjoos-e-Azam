@@ -50,7 +50,7 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    api.habitLeaks().then((r) => setLeaks(r.leaks)).catch(() => {});
+    api.habitLeaks().then((r) => setLeaks(r.leaks)).catch(() => { });
   }, []);
 
   async function detectCurrentCity() {
@@ -121,18 +121,18 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
   const autoOpt = result?.auto_option as { fare_inr: number; duration_mins: number } | undefined;
   const transitOpt = result?.transit_option as
     | {
-        mode: string;
-        lines_used?: string[];
-        boarding_station?: string;
-        alighting_station?: string;
-        stops_count?: number;
-        interchanges?: Array<{ station: string; from_line: string; to_line: string }>;
-        first_mile?: { mode: string; mins: number; fare_inr: number };
-        last_mile?: { mode: string; mins: number; fare_inr: number };
-        fare_inr: number;
-        duration_mins: number;
-        note?: string;
-      }
+      mode: string;
+      lines_used?: string[];
+      boarding_station?: string;
+      alighting_station?: string;
+      stops_count?: number;
+      interchanges?: Array<{ station: string; from_line: string; to_line: string }>;
+      first_mile?: { mode: string; mins: number; fare_inr: number };
+      last_mile?: { mode: string; mins: number; fare_inr: number };
+      fare_inr: number;
+      duration_mins: number;
+      note?: string;
+    }
     | undefined;
 
   return (
@@ -173,9 +173,8 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
                   setAutoFare(String(first.autoFare));
                 }
               }}
-              className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                city === c ? "bg-[#122620] text-white border-[#122620]" : "bg-[#FAF7F2] border-[#EAE2D6] text-[#6B655E]"
-              }`}
+              className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${city === c ? "bg-[#122620] text-white border-[#122620]" : "bg-[#FAF7F2] border-[#EAE2D6] text-[#6B655E]"
+                }`}
             >
               {c}
               {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad"].includes(c) ? " 🚇" : " 🚌"}
@@ -198,9 +197,8 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
               <button
                 key={id}
                 onClick={() => updateTransitPref(id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                  user.transit_preference === id ? "bg-[#0F766E] text-white" : "bg-white border border-[#EAE2D6] text-[#6B655E]"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${user.transit_preference === id ? "bg-[#0F766E] text-white" : "bg-white border border-[#EAE2D6] text-[#6B655E]"
+                  }`}
               >
                 {label}
               </button>
@@ -264,11 +262,10 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
       {result && autoOpt && transitOpt && (
         <div className="space-y-4">
           <div
-            className={`rounded-3xl p-5 border ${
-              result.verdict === "transit_wins"
-                ? "bg-[#122620] text-white border-[#122620]"
-                : "bg-amber-50 text-[#1C1917] border-amber-200"
-            }`}
+            className={`rounded-3xl p-5 border ${result.verdict === "transit_wins"
+              ? "bg-[#122620] text-white border-[#122620]"
+              : "bg-amber-50 text-[#1C1917] border-amber-200"
+              }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
@@ -276,9 +273,8 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
               </span>
               <button
                 onClick={() => runAnalysis(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${
-                  result.verdict === "transit_wins" ? "bg-white/15 hover:bg-white/25 text-white" : "bg-[#122620] text-white"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${result.verdict === "transit_wins" ? "bg-white/15 hover:bg-white/25 text-white" : "bg-[#122620] text-white"
+                  }`}
               >
                 <Volume2 className="w-3.5 h-3.5" /> Hear Voice Verdict
               </button>
