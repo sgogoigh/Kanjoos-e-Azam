@@ -1,0 +1,39 @@
+# Secrets & environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Next.js Frontend
+node_modules/
+.next/
+out/
+build/
+dist/
+npm-debug.log*
+pnpm-debug.log*
+.vercel
+
+# Mobile / Capacitor native builds
+web/android/app/build/
+web/ios/App/build/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
