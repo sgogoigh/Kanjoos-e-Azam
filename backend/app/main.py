@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import init_db
-from app.routers import auth, coach_sarvam, expenses, food, transit
+from app.routers import auth, coach_sarvam, expenses, food, sprint2, transit
 
 
 @asynccontextmanager
@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(transit.router)
     app.include_router(food.router)
     app.include_router(coach_sarvam.router)
+    app.include_router(sprint2.router)
 
     @app.get("/health")
     def health():

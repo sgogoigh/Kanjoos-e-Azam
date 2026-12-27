@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.security import get_current_user
 from app.database import get_db
 from app.engines.budget import compute_daily_budget
+from app.engines.chillar import compute_chillar_roundup
 from app.engines.impulse import analyze_impulse_and_fees, generate_persona_nudge_message
 from app.engines.parser import (
     classify_line_item_tier,
@@ -142,8 +143,15 @@ async def _create_expense_pipeline(
         expense.category = "health"
         expense.intent_tier = "need"
 
-    # 3. Award Kanjoos XP for tracking
+    # 3. Award Kanjoos XP + Chillar Auto-Sweep round-up into first Goal Jar
     user.kanjoos_xp += 5
+    if user.chillar_enabled:
+        chillar = compute_chillar_roundup(expense.user_share_amount, int(user.chillar_round_to or 10))
+        if chillar > 0:
+            user.chillar_total_swept = round(float(user.chillar_total_swept or 0) + chillar, 2)
+            jar = db.query(GoalJar).filter(GoalJar.user_id == user.id).first()
+            if jar:
+                jar.current_saved = round(jar.current_saved + chillar, 2)
     db.flush()
 
     all_expenses = db.query(Expense).filter(Expense.user_id == user.id).all()

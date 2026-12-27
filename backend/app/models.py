@@ -56,6 +56,22 @@ class User(Base):
     total_claimed_savings: Mapped[float] = mapped_column(Float, default=0.0)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Sprint 2: Chillar Auto-Sweep, Festival Sale Shield, Voice Clone, Splitwise & Bot Links
+    chillar_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    chillar_round_to: Mapped[int] = mapped_column(Integer, default=10)  # 10 | 50 | 100
+    chillar_total_swept: Mapped[float] = mapped_column(Float, default=0.0)
+    sale_shield_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    sale_shield_name: Mapped[str] = mapped_column(String(120), default="Festival Sale Shield")
+    sale_shield_cap: Mapped[float] = mapped_column(Float, default=5000.0)
+    sale_shield_spent: Mapped[float] = mapped_column(Float, default=0.0)
+    cloned_voice_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    cloned_voice_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    voice_clone_consent: Mapped[bool] = mapped_column(Boolean, default=False)
+    splitwise_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    splitwise_mode: Mapped[str] = mapped_column(String(24), default="sandbox")  # live | sandbox
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    whatsapp_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
@@ -66,6 +82,8 @@ class User(Base):
     recurring_bills: Mapped[list[RecurringBill]] = relationship(back_populates="user", cascade="all, delete-orphan")
     bulk_items: Mapped[list[BulkGroceryItem]] = relationship(back_populates="user", cascade="all, delete-orphan")
     mcp_connections: Mapped[list[MCPConnection]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    shared_groups: Mapped[list[SharedGroup]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    vault_documents: Mapped[list[VaultDocument]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Expense(Base):
@@ -89,6 +107,9 @@ class Expense(Base):
     is_split: Mapped[bool] = mapped_column(Boolean, default=False)
     triage_status: Mapped[str] = mapped_column(String(24), default="pending")  # pending | worth_it | regret | reviewed
     sms_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    external_source: Mapped[str | None] = mapped_column(String(32), nullable=True)  # splitwise | telegram | whatsapp | statement
+    external_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    is_sale_spend: Mapped[bool] = mapped_column(Boolean, default=False)
 
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
@@ -191,9 +212,78 @@ class RecurringBill(Base):
     amount: Mapped[float] = mapped_column(Float)
     category: Mapped[str] = mapped_column(String(48), default="bills")
     billing_day: Mapped[int] = mapped_column(Integer, default=1)
+    billing_cycle: Mapped[str] = mapped_column(String(24), default="monthly")  # monthly | quarterly | yearly
+    expected_monthly_uses: Mapped[int] = mapped_column(Integer, default=4)
+    logged_uses_this_month: Mapped[int] = mapped_column(Integer, default=0)
+    fee_savings_this_month: Mapped[float] = mapped_column(Float, default=0.0)
+    autopay_upi: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(24), default="active")  # active | paused | cancelled
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     user: Mapped[User] = relationship(back_populates="recurring_bills")
+
+
+class SharedGroup(Base):
+    __tablename__ = "shared_groups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    external_splitwise_group_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped[User] = relationship(back_populates="shared_groups")
+    members: Mapped[list[GroupMember]] = relationship(back_populates="group", cascade="all, delete-orphan")
+    group_expenses: Mapped[list[GroupExpense]] = relationship(back_populates="group", cascade="all, delete-orphan")
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(String(36), ForeignKey("shared_groups.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    upi_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_self: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    group: Mapped[SharedGroup] = relationship(back_populates="members")
+
+
+class GroupExpense(Base):
+    __tablename__ = "group_expenses"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(String(36), ForeignKey("shared_groups.id"), index=True)
+    description: Mapped[str] = mapped_column(String(200))
+    amount: Mapped[float] = mapped_column(Float)
+    paid_by_member: Mapped[str] = mapped_column(String(120))
+    split_between_json: Mapped[str] = mapped_column(Text)  # JSON list of member names
+    external_splitwise_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    synced_to_budget: Mapped[bool] = mapped_column(Boolean, default=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    group: Mapped[SharedGroup] = relationship(back_populates="group_expenses")
+
+
+class VaultDocument(Base):
+    __tablename__ = "vault_documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    doc_type: Mapped[str] = mapped_column(String(32), default="warranty")  # warranty | medical_80d | rent_hra | invoice
+    merchant: Mapped[str] = mapped_column(String(120), default="")
+    amount: Mapped[float] = mapped_column(Float, default=0.0)
+    purchase_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    warranty_expiry_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source_language: Mapped[str] = mapped_column(String(16), default="hi-IN")
+    extracted_text: Mapped[str] = mapped_column(Text, default="")
+    translated_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    translated_language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    sarvam_job_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    user: Mapped[User] = relationship(back_populates="vault_documents")
 
 
 class BulkGroceryItem(Base):

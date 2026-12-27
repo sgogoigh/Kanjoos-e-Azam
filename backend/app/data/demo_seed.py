@@ -12,11 +12,15 @@ from app.models import (
     Expense,
     ExpenseLineItem,
     GoalJar,
+    GroupExpense,
+    GroupMember,
     MCPConnection,
     Nudge,
     RecurringBill,
+    SharedGroup,
     UdhaarSplit,
     User,
+    VaultDocument,
 )
 
 
@@ -47,13 +51,66 @@ def seed_realistic_indian_data(db: Session, user: User) -> None:
         ]
     )
 
-    # 3. Recurring Fixed Bills
+    # 3. Recurring Fixed Bills & Subscriptions (for Subscription Assassin ROI audit!)
     db.add_all(
         [
-            RecurringBill(user_id=user.id, name="PG / Flat Rent", amount=14500.0, category="bills", billing_day=1),
-            RecurringBill(user_id=user.id, name="ACT Fibernet Wi-Fi", amount=999.0, category="bills", billing_day=5),
-            RecurringBill(user_id=user.id, name="Spotify + YouTube Premium", amount=299.0, category="bills", billing_day=12),
-            RecurringBill(user_id=user.id, name="Cult.fit Pass", amount=1499.0, category="health", billing_day=18),
+            RecurringBill(user_id=user.id, name="PG / Flat Rent", amount=14500.0, category="bills", billing_day=1, logged_uses_this_month=30),
+            RecurringBill(user_id=user.id, name="ACT Fibernet Wi-Fi", amount=999.0, category="bills", billing_day=5, logged_uses_this_month=30),
+            RecurringBill(user_id=user.id, name="Zomato Gold Membership", amount=299.0, category="food_delivery", billing_day=10, logged_uses_this_month=7, fee_savings_this_month=465.0),
+            RecurringBill(user_id=user.id, name="Netflix Standard Plan", amount=649.0, category="entertainment", billing_day=14, logged_uses_this_month=0, fee_savings_this_month=0.0),
+            RecurringBill(user_id=user.id, name="Cult.fit Elite Pass", amount=1499.0, category="health", billing_day=18, logged_uses_this_month=2, fee_savings_this_month=0.0),
+            RecurringBill(user_id=user.id, name="Spotify Duo", amount=149.0, category="entertainment", billing_day=22, logged_uses_this_month=24, fee_savings_this_month=0.0),
+        ]
+    )
+
+    # 3b. Sample Bilingual Warranty & Tax Vault Document
+    db.add_all(
+        [
+            VaultDocument(
+                user_id=user.id,
+                title="Sony WH-1000XM5 Headphones Warranty",
+                doc_type="warranty",
+                merchant="Croma Indiranagar",
+                amount=26990.0,
+                purchase_date="2026-06-15",
+                warranty_expiry_date="2027-06-15",
+                source_language="hi-IN",
+                extracted_text="Croma बिल: Sony WH-1000XM5 हेडफ़ोन, राशि ₹26,990, 1 वर्ष की अधिकृत वारंटी 15 जून 2027 तक मान्य है।",
+            ),
+            VaultDocument(
+                user_id=user.id,
+                title="Apollo Diagnostics 80D Health Checkup Receipt",
+                doc_type="medical_80d",
+                merchant="Apollo Diagnostics",
+                amount=3200.0,
+                purchase_date="2026-11-20",
+                source_language="ta-IN",
+                extracted_text="அப்போலோ டயக்னாஸ்டிக்ஸ் மருத்துவ பரிசோதனை ரசீது: ₹3,200 (பிரிவு 80D வரி விலக்குக்கு தகுதியானது).",
+            ),
+        ]
+    )
+
+    # 3c. Sample Shared Flatmates Group (Feature 2 Splitwise-style settlement)
+    import json as _json
+
+    flat_grp = SharedGroup(user_id=user.id, name="Flat 402 Indiranagar Flatmates", external_splitwise_group_id="sw_grp_flat402")
+    db.add(flat_grp)
+    db.flush()
+    db.add_all(
+        [
+            GroupMember(group_id=flat_grp.id, name="You", upi_id="aarav@okaxis", is_self=True),
+            GroupMember(group_id=flat_grp.id, name="Rohan", upi_id="rohan.k@okhdfcbank", is_self=False),
+            GroupMember(group_id=flat_grp.id, name="Ananya", upi_id="ananya@ybl", is_self=False),
+            GroupMember(group_id=flat_grp.id, name="Karthik", upi_id="karthik@oksbi", is_self=False),
+        ]
+    )
+    all4 = _json.dumps(["You", "Rohan", "Ananya", "Karthik"])
+    db.add_all(
+        [
+            GroupExpense(group_id=flat_grp.id, description="Electricity BESCOM Bill", amount=2800.0, paid_by_member="Rohan", split_between_json=all4, external_splitwise_id="sw_exp_101"),
+            GroupExpense(group_id=flat_grp.id, description="Maid + Cook Salary", amount=6000.0, paid_by_member="You", split_between_json=all4, external_splitwise_id="sw_exp_102"),
+            GroupExpense(group_id=flat_grp.id, description="Wi-Fi + Water Cans", amount=1600.0, paid_by_member="Ananya", split_between_json=all4, external_splitwise_id="sw_exp_103"),
+            GroupExpense(group_id=flat_grp.id, description="Sunday Biryani Night", amount=2400.0, paid_by_member="Karthik", split_between_json=all4, external_splitwise_id="sw_exp_104"),
         ]
     )
 

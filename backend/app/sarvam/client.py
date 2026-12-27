@@ -726,5 +726,98 @@ class SarvamGateway:
 
         raise TimeoutError("Sarvam Document AI extraction timed out")
 
+    # ── 8. Consent-Based Voice Cloning (`sarvamai` `voice_cloning`) ──────────
+
+    async def create_cloned_voice(
+        self,
+        audio_bytes: bytes,
+        filename: str,
+        *,
+        name: str,
+        language_code: str = "hi-IN",
+        gender: str = "male",
+        content_type: str = "audio/wav",
+    ) -> dict[str, Any]:
+        """Create a consent-verified custom voice via Sarvam Voice Cloning SDK."""
+        sdk = self._sdk()
+        lang_short = language_code if "-" in language_code else "hi-IN"
+        resp = await sdk.voice_cloning.create_voice(
+            file=(filename, audio_bytes, content_type),
+            name=name[:60],
+            language=lang_short,
+            style="conversational",
+            gender=gender if gender in {"male", "female"} else "male",
+            remove_background_noise=True,
+        )
+        return {
+            "voice_id": getattr(resp, "voice_id", None) or getattr(resp, "id", None),
+            "name": name,
+            "language": lang_short,
+            "model": "sarvam-voice-cloning",
+        }
+
+    async def speak_with_cloned_voice(
+        self,
+        text: str,
+        *,
+        voice_id: str,
+        language_code: str = "hi-IN",
+    ) -> dict[str, Any]:
+        sdk = self._sdk()
+        resp = await sdk.voice_cloning.convert(
+            text=text.strip()[:1200],
+            voice_id=voice_id,
+            language_code=language_code,
+            output_audio_codec="wav",
+            enable_text_normalization=True,
+        )
+        audio_b64 = resp.audios[0] if getattr(resp, "audios", None) else getattr(resp, "audio", "")
+        return {
+            "audio_base64": audio_b64,
+            "mime_type": "audio/wav",
+            "voice_id": voice_id,
+            "model": "sarvam-voice-cloning",
+        }
+
+    async def list_cloned_voices(self) -> list[dict[str, Any]]:
+        if not self.is_configured:
+            return []
+        sdk = self._sdk()
+        resp = await sdk.voice_cloning.list_voices(limit=20)
+        raw = getattr(resp, "voices", None) or []
+        return [
+            {
+                "voice_id": getattr(v, "voice_id", None) or getattr(v, "id", ""),
+                "name": getattr(v, "name", "Cloned Voice"),
+                "language": getattr(v, "language", "hi-IN"),
+            }
+            for v in raw
+        ]
+
+    # ── 9. Document Translation Job (`sarvamai` `document_translation`) ──────
+
+    async def create_document_translation_job(
+        self,
+        *,
+        filename: str,
+        source_language_code: str,
+        target_language_code: str,
+    ) -> dict[str, Any]:
+        sdk = self._sdk()
+        src = "or-IN" if source_language_code == "od-IN" else source_language_code
+        tgt = "or-IN" if target_language_code == "od-IN" else target_language_code
+        resp = await sdk.document_translation.create(
+            source_language_code=src,
+            original_filename=filename,
+            target_language_codes=[tgt],
+            genre="LEGAL",
+        )
+        return {
+            "job_id": getattr(resp, "job_id", None) or getattr(resp, "id", None),
+            "source_language_code": src,
+            "target_language_code": tgt,
+            "model": "sarvam-document-translation",
+        }
+
 
 sarvam_gateway = SarvamGateway()
