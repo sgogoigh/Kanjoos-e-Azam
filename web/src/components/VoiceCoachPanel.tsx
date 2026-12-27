@@ -266,21 +266,19 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
   const quickQuestions = REGIONAL_QUICK_QUESTIONS[user.preferred_language] || REGIONAL_QUICK_QUESTIONS["en-IN"];
 
   return (
-    <div className="rounded-3xl bg-white border border-[#EAE2D6] overflow-hidden flex flex-col min-h-[540px]">
-      <div className="bg-[#122620] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+    <div className="ledger-sheet overflow-hidden flex flex-col min-h-[560px]">
+      <div className="ledger-masthead !rounded-none !border-0 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-extrabold">{t("coach_title")}</h3>
-          <p className="text-xs text-emerald-100/80">
-            Sarvam Saaras V4 + Sarvam-105B-Conversations + Bulbul Streaming ({user.preferred_language} · {user.persona})
-          </p>
+          <p className="ledger-kicker !text-emerald-200/80">MULTILINGUAL VOICE STUDIO · {user.preferred_language}</p>
+          <h3 className="font-editorial text-xl font-semibold mt-0.5">{t("coach_title")}</h3>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={startLiveCall}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
               callActive
                 ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
-                : "bg-emerald-500 hover:bg-emerald-600 text-[#122620]"
+                : "bg-[#34C79B] hover:opacity-90 text-[#0A1612]"
             }`}
           >
             {callActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
@@ -289,7 +287,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
           <button
             onClick={playMorningBriefing}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#122620] px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5AF56] hover:opacity-90 text-[#0A1612] px-3.5 py-2 text-xs font-bold cursor-pointer"
           >
             <Sunrise className="w-4 h-4" /> {t("coach_briefing")}
           </button>

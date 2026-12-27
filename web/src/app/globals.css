@@ -1,43 +1,266 @@
 @import "tailwindcss";
 
-:root {
-  --bg-canvas: #faf7f2;
-  --bg-surface: #ffffff;
-  --bg-pine: #122620;
-  --brand-emerald: #0f766e;
-  --brand-saffron: #ea580c;
-  --brand-amber: #f59e0b;
-  --brand-indigo: #3730a3;
-  --text-primary: #1c1917;
-  --text-muted: #6b655e;
-  --border-warm: #eae2d6;
+/* ── Modern Bahi-Khata × Editorial Neo-Ledger Design Tokens ── */
+:root,
+html[data-theme="light"] {
+  --bg-canvas: #f4efe6;
+  --bg-sidebar: #ece5d8;
+  --bg-surface: #fcfbf7;
+  --bg-elevated: #ffffff;
+  --bg-inset: #efe9dc;
+  --bg-hero: #10201b;
+  --bg-hero-panel: rgba(255, 255, 255, 0.06);
+  --text-primary: #181614;
+  --text-secondary: #47423b;
+  --text-muted: #766f65;
+  --border-subtle: #dcd3c3;
+  --border-strong: #c2b59f;
+  --accent-jade: #0d7a62;
+  --accent-jade-soft: #e3f4ee;
+  --accent-vermilion: #c84323;
+  --accent-vermilion-soft: #fbeae5;
+  --accent-brass: #b57d24;
+  --accent-brass-soft: #f9f0dc;
+  --accent-indigo: #3f3d9e;
+  --grid-dot: rgba(24, 22, 20, 0.045);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg-canvas: #0d1110;
+  --bg-sidebar: #090c0b;
+  --bg-surface: #141a18;
+  --bg-elevated: #1a221f;
+  --bg-inset: #1d2623;
+  --bg-hero: #0a1612;
+  --bg-hero-panel: rgba(229, 175, 86, 0.07);
+  --text-primary: #f2ede3;
+  --text-secondary: #cac2b4;
+  --text-muted: #8f887d;
+  --border-subtle: #25302c;
+  --border-strong: #394842;
+  --accent-jade: #34c79b;
+  --accent-jade-soft: rgba(52, 199, 155, 0.14);
+  --accent-vermilion: #ef6746;
+  --accent-vermilion-soft: rgba(239, 103, 70, 0.15);
+  --accent-brass: #e5af56;
+  --accent-brass-soft: rgba(229, 175, 86, 0.14);
+  --accent-indigo: #8d8ff7;
+  --grid-dot: rgba(229, 175, 86, 0.055);
+  color-scheme: dark;
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
   color: var(--text-primary);
   font-family: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gujarati", system-ui, -apple-system, sans-serif;
-  line-height: 1.55;
+  line-height: 1.52;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ── Distinct 3-Font Editorial Typography ── */
+.font-editorial {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Architectural Widget Silhouettes (Non-Generic, Crisp Ledger Hierarchy) ── */
+.ledger-sheet {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+}
+
+.ledger-masthead {
+  background-color: var(--bg-hero);
+  border: 1px solid rgba(229, 175, 86, 0.24);
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.ledger-masthead::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #c84323 0%, #e5af56 50%, #0d7a62 100%);
+}
+
+.ledger-rule-top {
+  border-top: 2px solid var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ledger-kicker {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ledger-input {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: 8px;
+  transition: border-color 0.15s ease;
+}
+
+.ledger-input:focus {
+  outline: none;
+  border-color: var(--accent-jade);
+}
+
+.ledger-input::placeholder {
+  color: var(--text-muted);
+}
+
+.editorial-tab {
+  position: relative;
+  padding: 0.6rem 0.9rem;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.editorial-tab:hover {
+  color: var(--text-primary);
+}
+
+.editorial-tab[data-active="true"] {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-vermilion);
+}
+
+/* ── Seamless Dark-Mode Harmonization for Legacy Surface Classes ── */
+html[data-theme="dark"] .bg-white {
+  background-color: var(--bg-surface) !important;
+}
+
+html[data-theme="dark"] .bg-\[\#FAF7F2\] {
+  background-color: var(--bg-inset) !important;
+}
+
+html[data-theme="dark"] .border-\[\#EAE2D6\] {
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-theme="dark"] .divide-\[\#EAE2D6\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-theme="dark"] .text-\[\#122620\],
+html[data-theme="dark"] .text-\[\#1C1917\] {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] .text-\[\#6B655E\] {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-emerald-50\/70,
+html[data-theme="dark"] .bg-emerald-50\/60 {
+  background-color: rgba(52, 199, 155, 0.12) !important;
+}
+
+html[data-theme="dark"] .border-emerald-200 {
+  border-color: rgba(52, 199, 155, 0.28) !important;
+}
+
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-emerald-900,
+html[data-theme="dark"] .text-emerald-950 {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-amber-50\/70 {
+  background-color: rgba(229, 175, 86, 0.13) !important;
+}
+
+html[data-theme="dark"] .border-amber-200,
+html[data-theme="dark"] .border-amber-300 {
+  border-color: rgba(229, 175, 86, 0.32) !important;
+}
+
+html[data-theme="dark"] .text-amber-950,
+html[data-theme="dark"] .text-amber-900,
+html[data-theme="dark"] .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .bg-rose-50 {
+  background-color: rgba(239, 103, 70, 0.14) !important;
+}
+
+html[data-theme="dark"] .border-rose-200 {
+  border-color: rgba(239, 103, 70, 0.3) !important;
+}
+
+html[data-theme="dark"] .text-rose-700,
+html[data-theme="dark"] .text-rose-800 {
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] .bg-orange-50 {
+  background-color: rgba(239, 103, 70, 0.14) !important;
+}
+
+html[data-theme="dark"] .bg-indigo-50 {
+  background-color: rgba(129, 140, 248, 0.14) !important;
+}
+
+html[data-theme="dark"] .text-indigo-800 {
+  color: #a5b4fc !important;
+}
+
+html[data-theme="dark"] .bg-violet-50 {
+  background-color: rgba(167, 139, 250, 0.14) !important;
+}
+
+html[data-theme="dark"] .text-violet-800 {
+  color: #c4b5fd !important;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  color: var(--text-primary);
+}
+
 @keyframes pulse-ring {
   0% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.55);
+    box-shadow: 0 0 0 0 rgba(200, 67, 35, 0.55);
   }
   70% {
     transform: scale(1.03);
-    box-shadow: 0 0 0 16px rgba(234, 88, 12, 0);
+    box-shadow: 0 0 0 16px rgba(200, 67, 35, 0);
   }
   100% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(234, 88, 12, 0);
+    box-shadow: 0 0 0 0 rgba(200, 67, 35, 0);
   }
 }
 

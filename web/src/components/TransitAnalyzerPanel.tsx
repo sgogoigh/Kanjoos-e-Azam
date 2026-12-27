@@ -136,21 +136,28 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
     | undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <div className="ledger-rule-top py-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="ledger-kicker">EVERYDAY SAVINGS · 4-METRO DIJKSTRA &amp; PUBLIC TRANSIT</p>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1">{t("transit_title")}</h2>
+        </div>
+        <button
+          onClick={detectCurrentCity}
+          disabled={detecting}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-jade-soft)] border border-[var(--accent-jade)]/30 text-[var(--accent-jade)] px-3 py-2 text-xs font-bold cursor-pointer"
+        >
+          <MapPin className="w-3.5 h-3.5" /> {detecting ? "..." : t("transit_detect_gps")}
+        </button>
+      </div>
+
       {/* Dynamic City + User Transit Preference Header */}
-      <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-4">
+      <div className="ledger-sheet p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Train className="w-5 h-5 text-[#0F766E]" />
-            <h3 className="text-base font-extrabold">{t("transit_title")}</h3>
+            <Train className="w-4 h-4 text-[var(--accent-jade)]" />
+            <h3 className="font-editorial text-lg font-semibold">Route &amp; Trade-Off Calculator</h3>
           </div>
-          <button
-            onClick={detectCurrentCity}
-            disabled={detecting}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1.5 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
-          >
-            <MapPin className="w-3.5 h-3.5" /> {detecting ? "..." : t("transit_detect_gps")}
-          </button>
         </div>
 
         <div className="flex flex-wrap gap-1.5">

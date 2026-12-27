@@ -93,13 +93,15 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
     <div className="space-y-6">
       {/* Nightly 60-Second Swipe Triage Deck */}
       {pendingTriage.length > 0 && (
-        <div className="rounded-3xl bg-[#122620] text-white p-5 space-y-3">
+        <div className="ledger-masthead text-white p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">{t("nightly_triage")}</p>
-              <h3 className="text-base font-extrabold">Was today&rsquo;s spend worth it? ({pendingTriage.length} left)</h3>
+              <p className="ledger-kicker !text-[#E5AF56]">{t("nightly_triage")}</p>
+              <h3 className="font-editorial text-xl font-semibold mt-0.5">
+                Was today&rsquo;s spend worth it? ({pendingTriage.length} pending)
+              </h3>
             </div>
-            <span className="text-xs bg-white/10 px-2.5 py-1 rounded-full font-semibold">+10 XP / review</span>
+            <span className="font-mono-num text-[11px] bg-white/10 px-2.5 py-1 rounded">+10 XP / REVIEW</span>
           </div>
 
           {(() => {
@@ -151,13 +153,13 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
       )}
 
       {/* Bucket Segregation Filter & Shift Board */}
-      <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="ledger-sheet p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-2">
-            <Layers className="w-5 h-5 text-[#0F766E]" />
-            <h3 className="text-base font-extrabold">{t("segregated_buckets")}</h3>
+            <Layers className="w-4 h-4 text-[var(--accent-jade)]" />
+            <h3 className="font-editorial text-lg font-semibold">{t("segregated_buckets")}</h3>
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1 border-b border-transparent">
             {[
               { id: "all", label: t("filter_all") },
               { id: "need", label: t("filter_need") },
@@ -167,9 +169,8 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
               <button
                 key={tab.id}
                 onClick={() => setFilterTier(tab.id)}
-                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                  filterTier === tab.id ? "bg-[#122620] text-white" : "bg-[#FAF7F2] text-[#6B655E]"
-                }`}
+                data-active={filterTier === tab.id}
+                className="editorial-tab !py-1.5"
               >
                 {tab.label}
               </button>

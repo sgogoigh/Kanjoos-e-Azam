@@ -5,6 +5,7 @@ import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { initApiConfig, mobileApi, setToken } from "./src/lib/api";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
+import { MobileThemeProvider, useMobileTheme } from "./src/lib/theme";
 import AuthOnboardingScreen from "./src/screens/AuthOnboardingScreen";
 import BucketsScreen from "./src/screens/BucketsScreen";
 import CoachScreen from "./src/screens/CoachScreen";
@@ -20,9 +21,11 @@ type TabId = "home" | "buckets" | "food" | "commute" | "coach" | "toolkit";
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   return (
-    <I18nProvider languageCode={user?.preferred_language || "en-IN"}>
-      <KanjoosMobileRoot user={user} setUser={setUser} />
-    </I18nProvider>
+    <MobileThemeProvider>
+      <I18nProvider languageCode={user?.preferred_language || "en-IN"}>
+        <KanjoosMobileRoot user={user} setUser={setUser} />
+      </I18nProvider>
+    </MobileThemeProvider>
   );
 }
 
@@ -34,6 +37,7 @@ function KanjoosMobileRoot({
   setUser: (u: UserProfile | null) => void;
 }) {
   const { t } = useI18n();
+  const { mode, colors } = useMobileTheme();
   const [booting, setBooting] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [tab, setTab] = useState<TabId>("home");
@@ -113,17 +117,17 @@ function KanjoosMobileRoot({
   }
 
   const TABS: Array<{ id: TabId; label: string; emoji: string }> = [
-    { id: "home", label: t("nav_home").split(" ")[0], emoji: "🏠" },
-    { id: "buckets", label: t("nav_buckets").split(" ")[0], emoji: "🗂️" },
-    { id: "food", label: t("nav_food").split(" ")[0], emoji: "🍛" },
-    { id: "commute", label: t("nav_commute").split(" ")[0], emoji: "🚇" },
-    { id: "coach", label: t("nav_coach").split(" ")[0], emoji: "🎙️" },
-    { id: "toolkit", label: t("nav_toolkit").split(" ")[0], emoji: "🛠️" },
+    { id: "home", label: t("nav_home", "Overview").split(" ")[0], emoji: "🏛️" },
+    { id: "buckets", label: t("nav_buckets", "Ledger").split(" ")[0], emoji: "🧾" },
+    { id: "toolkit", label: t("nav_goals", "Goals").split(" ")[0], emoji: "🎯" },
+    { id: "food", label: t("nav_food", "Dining").split(" ")[0], emoji: "🍛" },
+    { id: "commute", label: t("nav_commute", "Transit").split(" ")[0], emoji: "🚇" },
+    { id: "coach", label: t("nav_coach", "Munim").split(" ")[0], emoji: "🎙️" },
   ];
 
   return (
-    <SafeAreaView style={styles.root}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.canvas }]}>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
       <View style={styles.body}>
         {tab === "home" && (
           <DashboardScreen
@@ -142,13 +146,19 @@ function KanjoosMobileRoot({
         {tab === "toolkit" && <ToolsScreen user={user} onRefreshWorkspace={loadWorkspace} />}
       </View>
 
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {TABS.map((item) => {
           const active = tab === item.id;
           return (
-            <TouchableOpacity key={item.id} onPress={() => setTab(item.id)} style={[styles.tabItem, active && styles.tabItemActive]}>
+            <TouchableOpacity
+              key={item.id}
+              onPress={() => setTab(item.id)}
+              style={[styles.tabItem, active && { backgroundColor: colors.canvas }]}
+            >
               <Text style={styles.tabEmoji}>{item.emoji}</Text>
-              <Text numberOfLines={1} style={[styles.tabLabel, active && styles.tabLabelActive]}>{item.label}</Text>
+              <Text numberOfLines={1} style={[styles.tabLabel, { color: active ? colors.saffron : colors.muted }]}>
+                {item.label}
+              </Text>
             </TouchableOpacity>
           );
         })}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.security import (
@@ -18,7 +19,20 @@ from app.config import get_settings
 from app.data.demo_seed import seed_realistic_indian_data
 from app.database import get_db
 from app.engines.budget import get_kanjoos_rank
-from app.models import GoalJar, MCPConnection, User
+from app.models import (
+    BulkGroceryItem,
+    CommuteLog,
+    CoolOffItem,
+    Expense,
+    GoalJar,
+    MCPConnection,
+    Nudge,
+    RecurringBill,
+    SharedGroup,
+    UdhaarSplit,
+    User,
+    VaultDocument,
+)
 from app.schemas import AuthResponse, DemoAuthRequest, OnboardingUpdate, UserProfileOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -164,3 +178,74 @@ def update_onboarding(
 def seed_demo(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     seed_realistic_indian_data(db, user)
     return {"seeded": True, "user": _serialize_user(user)}
+
+
+class ProfileUpdateIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+
+
+class AccountResetIn(BaseModel):
+    scope: str = Field(..., pattern="^(preferences|expenses|full)$")
+
+
+@router.patch("/profile", response_model=UserProfileOut)
+def update_profile(body: ProfileUpdateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user.name = body.name.strip()
+    db.commit()
+    db.refresh(user)
+    return _serialize_user(user)
+
+
+@router.post("/reset")
+def reset_account_or_preferences(
+    body: AccountResetIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Segregated reset handler:
+    - `preferences`: resets UI language, persona, city, transit, chillar & sale shield rules; preserves expenses/goals.
+    - `expenses`: clears expenses, nudges, commute logs, udhaar & cool-off items; preserves preferences & goals.
+    - `full`: resets all user data & preferences and re-opens clean onboarding.
+    """
+    if body.scope in {"preferences", "full"}:
+        user.preferred_language = "en-IN"
+        user.speech_style = "codemix"
+        user.persona = "witty_friend"
+        user.city = "Bengaluru"
+        user.prefer_public_transit = True
+        user.transit_preference = "smart_tradeoff"
+        user.chillar_enabled = False
+        user.chillar_round_to = 10
+        user.sale_shield_active = False
+        user.sale_shield_name = "Diwali / Big Billion Shield"
+        user.sale_shield_cap = 5000.0
+        user.sale_shield_spent = 0.0
+
+    if body.scope in {"expenses", "full"}:
+        db.query(Nudge).filter(Nudge.user_id == user.id).delete()
+        db.query(CommuteLog).filter(CommuteLog.user_id == user.id).delete()
+        db.query(UdhaarSplit).filter(UdhaarSplit.user_id == user.id).delete()
+        db.query(CoolOffItem).filter(CoolOffItem.user_id == user.id).delete()
+        for exp in db.query(Expense).filter(Expense.user_id == user.id).all():
+            db.delete(exp)
+        user.total_claimed_savings = 0.0
+        user.chillar_total_swept = 0.0
+        user.sale_shield_spent = 0.0
+
+    if body.scope == "full":
+        db.query(GoalJar).filter(GoalJar.user_id == user.id).delete()
+        db.query(RecurringBill).filter(RecurringBill.user_id == user.id).delete()
+        db.query(BulkGroceryItem).filter(BulkGroceryItem.user_id == user.id).delete()
+        db.query(VaultDocument).filter(VaultDocument.user_id == user.id).delete()
+        for grp in db.query(SharedGroup).filter(SharedGroup.user_id == user.id).all():
+            db.delete(grp)
+        user.kanjoos_xp = 0
+        user.streak_days = 1
+        user.monthly_income = 50000.0
+        user.fixed_bills_total = 18000.0
+        user.monthly_savings_target = 10000.0
+        user.onboarding_completed = False
+
+    db.commit()
+    db.refresh(user)
+    return {"reset": True, "scope": body.scope, "user": _serialize_user(user)}

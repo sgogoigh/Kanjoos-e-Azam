@@ -4,13 +4,20 @@ This document defines the visual language, interaction architecture, multilingua
 
 ---
 
-## 1. Design Philosophy: "Warm Desi Craft Meets Modern Fintech"
+## 1. Design Philosophy: "Modern Bahi-Khata × Editorial Neo-Ledger"
 
-Most finance apps feel either cold and intimidating (spreadsheets & corporate blue) or childish. **Kanjoos-e-Azam** strikes a distinctive, joyful balance:
-- **Warm, Tactile & Grounded:** Inspired by modern Indian craft — warm alabaster/sand surfaces, deep emerald prosperity greens, terracotta/saffron energy accents, and royal indigo highlights. No generic flat gray or sterile SaaS blue.
-- **Calm Clarity Under Pressure:** Money anxiety is real. Overspending turns indicators a warm amber/coral with constructive *next actions* rather than harsh red error screens.
-- **Voice-First, Thumb-First:** On mobile, the **Primary Action (Hold/Tap to Speak Expenses)** sits dead-center in the bottom thumb zone so logging a ₹20 chai or ₹180 auto takes 3 seconds with one hand.
-- **Playful, Non-Preachy Wit:** Subtle micro-copy in the user's chosen language & persona (*"Bhai, 11:45 PM Blinkit... was that really necessary?"*) feels like a caring friend, never a lecturing bank.
+Most finance apps feel either cold and intimidating (corporate blue spreadsheets) or generic AI SaaS templates (monotone puffy `rounded-3xl` cards with one repetitive sans font). **Kanjoos-e-Azam** uses a niche, tactile Indian financial editorial aesthetic:
+- **3-Font Editorial Typography:**
+  - **Display Serif (`Fraunces`):** Warm, authoritative serif for greetings, rupee mastheads, and section headings.
+  - **UI Sans (`Plus Jakarta Sans` + Indic Noto Sans stack):** Crisp, accessible everyday UI copy across all 22 scheduled Indian languages.
+  - **Financial Monospace (`JetBrains Mono`):** Strict `tabular-nums` for `₹` amounts, percentages, dates, countdowns, and ledger rows.
+- **Architectural Widget Variety:** Replaces repetitive rounded bubbles with crisp hairline-bordered `ledger-sheet` folios, a custom **SVG semicircular Safe-to-Spend Arc Dial**, `2×2` vertical-rule telemetry matrices, `border-l-[3px]` tier-coded cards, underlined `.editorial-tab` navigation, and double-ruled accounting summary footers.
+- **First-Class Light & Dark Mode:**
+  - **Light Mode — *Bahi-Khata Archival Paper*:** Warm vellum `#F4EFE6` with subtle dot-grid texture, parchment sidebar `#ECE5D8`, cotton ledger sheets `#FCFBF7`, botanical ink `#10201B`, sindoor vermilion `#C84323`, and jade `#0D7A62`.
+  - **Dark Mode — *Midnight Obsidian & Burnished Brass*:** Deep obsidian `#0D1110`, dark rail `#090C0B`, elevated pine-slate `#141A18`, warm parchment ink `#F2EDE3`, burnished brass `#E5AF56`, and glowing jade `#34C79B`.
+- **User-First Left Navigation & Segregated Account Controls:**
+  - Left sidebar is organized strictly around user financial life (`LEDGER`: Overview, Transactions; `MY MONEY`: Goals & Cool-Off, Splits & Friends, Statements & Vault, Subscriptions; `EVERYDAY SAVINGS`: Dining & Recipes, Commute & Transit, Ask Munim-ji) rather than developer/app-internal terms.
+  - **`Preferences`** (Appearance, Language & Voice Persona, Monthly Budget Formula, City & Transit, Safe Preference Reset) and **`Settings`** (Profile, Google OAuth, Connected MCP/Splitwise Adapters, Consent Voice Clone, WhatsApp/Telegram Bots, Clear Expenses, Full Factory Account Reset) are cleanly separated at the sidebar footer alongside a dedicated Light/Dark toggle.
 
 ---
 

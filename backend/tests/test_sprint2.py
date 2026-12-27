@@ -298,6 +298,37 @@ def test_cooloff_vault_lifecycle_resist_drops_to_jar_and_bought_logs_expense(cli
     assert any(e["merchant"] == "Amazon" and e["amount"] == 1200.0 for e in exps)
 
 
+def test_account_reset_preferences_expenses_and_full_scope(client: TestClient, auth_headers: dict):
+    # Customize preferences & log an expense
+    client.patch(
+        "/api/auth/onboarding",
+        headers=auth_headers,
+        json={"preferred_language": "ta-IN", "city": "Mumbai", "transit_preference": "metro_only"},
+    )
+    client.post(
+        "/api/expenses?use_sarvam=false",
+        headers=auth_headers,
+        json={"merchant": "Cafe", "amount": 150},
+    )
+
+    # 1. Reset ONLY preferences -> expenses remain intact!
+    r1 = client.post("/api/auth/reset", headers=auth_headers, json={"scope": "preferences"})
+    assert r1.status_code == 200
+    assert r1.json()["user"]["preferred_language"] == "en-IN"
+    assert r1.json()["user"]["city"] == "Bengaluru"
+    assert len(client.get("/api/expenses", headers=auth_headers).json()) == 1
+
+    # 2. Reset ONLY expenses -> onboarding stays completed, expenses cleared!
+    r2 = client.post("/api/auth/reset", headers=auth_headers, json={"scope": "expenses"})
+    assert r2.status_code == 200
+    assert len(client.get("/api/expenses", headers=auth_headers).json()) == 0
+
+    # 3. Full reset -> onboarding_completed returns to False cleanly
+    r3 = client.post("/api/auth/reset", headers=auth_headers, json={"scope": "full"})
+    assert r3.status_code == 200
+    assert r3.json()["user"]["onboarding_completed"] is False
+
+
 # ── Live Sarvam Sprint 2 Tests (22-Lang UI Localization & Vault Translation) ─
 
 @pytest.mark.live_sarvam

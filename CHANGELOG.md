@@ -6,6 +6,20 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 2 (2026-12-27)
 
+### Changed — Modern Bahi-Khata Editorial Redesign, Dark Mode, User-First Sidebar & Segregated Preferences/Settings
+- **Editorial Visual Overhaul (`web/src/app/layout.tsx`, `globals.css`, `page.tsx`, `MoneyToolsPanel.tsx`):**
+  - Replaced generic monotone `rounded-3xl` cards with the **Modern Bahi-Khata × Editorial Neo-Ledger** visual system pairing **Fraunces** (editorial serif), **Plus Jakarta Sans** (+ Indic scripts), and **JetBrains Mono** (tabular `₹` numerals).
+  - Built architectural widget primitives (`ledger-sheet`, `ledger-masthead`, custom **SVG semicircular Safe-to-Spend Arc Dial**, `2×2` hairline telemetry matrix, `border-l-[3px]` tier cards, underlined `.editorial-tab` bars, and double-ruled accounting statement totals).
+- **Light & Dark Mode Switch (`web/src/lib/theme.tsx`, `mobile/src/lib/theme.tsx`, `mobile/src/theme/colors.ts`):**
+  - Added zero-flash Light (*Bahi-Khata Paper*) ↔ Dark (*Midnight Obsidian & Brass*) theming persisted in `localStorage` / `AsyncStorage`, accessible directly from the sidebar footer, header, Preferences, and Mobile Tools.
+- **User-First Left Sidebar Navigation (`web/src/app/page.tsx`):**
+  - Replaced app/developer-centric nav labels ("Food MCP", "Money Tools") with user-centric financial sections: `LEDGER` (**Overview**, **Transactions**), `MY MONEY` (**Goals & Cool-Off**, **Splits & Friends**, **Statements & Vault**, **Subscriptions**), and `EVERYDAY SAVINGS` (**Dining & Recipes**, **Commute & Transit**, **Ask Munim-ji**).
+- **Segregated Preferences vs. Settings + Granular Backend Resets (`PreferencesPanel.tsx`, `SettingsPanel.tsx`, `backend/app/routers/auth.py`):**
+  - Added `PATCH /api/auth/profile` and `POST /api/auth/reset` (`scope: "preferences" | "expenses" | "full"`).
+  - **Preferences** owns Appearance, 22-Language & Voice Persona, Monthly Budget Formula, City/Transit rules, Chillar defaults, and **Safe Preference Reset**.
+  - **Settings** owns Profile/OAuth, Connected MCP & Splitwise API adapters, Consent Voice Cloning, WhatsApp/Telegram Bot webhooks, **Clear Expenses**, and **Full Account Factory Reset**.
+- **Verification:** `45 / 45` offline pytest (`1.80s`), `web/` `tsc --noEmit` + `next build`, and `mobile/` `tsc --noEmit` all passing (**115 total pytest cases**).
+
 ### Added — Feature 1: 24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker)
 - **Backend (`models.py`, `engines/cooloff.py`, `routers/sprint2.py`, `demo_seed.py`):**
   - Added `CoolOffItem` model & REST APIs (`GET/POST /api/cooloff`, `POST /api/cooloff/{id}/checkin-voice`, `POST /api/cooloff/{id}/resolve`, `DELETE /api/cooloff/{id}`).

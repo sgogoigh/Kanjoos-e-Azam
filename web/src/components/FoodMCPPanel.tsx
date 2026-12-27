@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChefHat, ExternalLink, Plug, Search, Sparkles, Star, Volume2 } from "lucide-react";
+import { useState } from "react";
+import { ChefHat, Search, Sparkles, Star, Volume2 } from "lucide-react";
 import { api, API_BASE } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { formatINR, playBase64Audio, playStreamingTTS } from "@/lib/platform";
-import type { MCPConnectionInfo, UserProfile } from "@/types/api";
+import type { UserProfile } from "@/types/api";
 
 interface Props {
   user: UserProfile;
@@ -18,16 +18,10 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
   const { t } = useI18n();
   const [craving, setCraving] = useState("Chicken Biryani");
   const [minRating, setMinRating] = useState(4.1);
-  const [connections, setConnections] = useState<MCPConnectionInfo[]>([]);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(false);
   const [speakingRecipe, setSpeakingRecipe] = useState(false);
-  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
   const [claimedMsg, setClaimedMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.listMCP().then((r) => setConnections(r.connections)).catch(() => {});
-  }, []);
 
   async function runSearch(overrideCraving?: string) {
     const q = (overrideCraving ?? craving).trim();
@@ -45,19 +39,6 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
     } finally {
       setLoading(false);
     }
-  }
-
-  async function toggleProviderMode(conn: MCPConnectionInfo) {
-    const nextMode = conn.mode === "sandbox" ? "live_mcp" : "sandbox";
-    await api.updateMCP(conn.provider, nextMode);
-    const refreshed = await api.listMCP();
-    setConnections(refreshed.connections);
-  }
-
-  async function connectOAuth(provider: string) {
-    const res = await api.startMCPOAuth(provider);
-    setOauthNotice(`${provider.toUpperCase()} MCP OAuth URL ready (${res.callback_uri}). ${res.note}`);
-    window.open(res.authorize_url, "_blank", "noopener,noreferrer");
   }
 
   async function speakRecipeSteps(recipe: { title: string; steps: string[] }) {
@@ -96,55 +77,23 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
   } | null | undefined;
 
   return (
-    <div className="space-y-5">
-      {/* MCP Connection Control Strip */}
-      <div className="rounded-3xl bg-white border border-[#EAE2D6] p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Plug className="w-4 h-4 text-[#3730A3]" />
-            <h3 className="text-sm font-extrabold">Zomato & Swiggy MCP Adapters (Live OAuth + Toggleable Sandbox)</h3>
-          </div>
-          <span className="text-[11px] font-semibold text-[#6B655E]">City: {user.city}</span>
+    <div className="space-y-6">
+      <div className="ledger-rule-top py-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="ledger-kicker">EVERYDAY SAVINGS · LANDED-COST SWAPS &amp; 15-MIN RECIPES</p>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1">{t("nav_food", "Dining & Recipes")}</h2>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Compare true landed cost across restaurants (4.1★+ floor) or cook an easy 15-minute version with live voice guidance.
+          </p>
         </div>
-
-        <div className="grid sm:grid-cols-3 gap-2.5">
-          {connections.map((c) => (
-            <div key={c.provider} className="rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] p-3 flex flex-col justify-between gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wide">{c.provider} MCP</span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    c.mode === "live_mcp" ? "bg-emerald-100 text-emerald-800" : "bg-indigo-100 text-indigo-800"
-                  }`}
-                >
-                  {c.mode === "live_mcp" ? "Live MCP" : "Sandbox"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => toggleProviderMode(c)}
-                  className="flex-1 rounded-xl bg-white border border-[#EAE2D6] px-2.5 py-1.5 text-[11px] font-bold hover:border-[#3730A3] cursor-pointer"
-                >
-                  Switch to {c.mode === "sandbox" ? "Live MCP" : "Sandbox"}
-                </button>
-                <button
-                  onClick={() => connectOAuth(c.provider)}
-                  title="Connect live provider OAuth"
-                  className="rounded-xl bg-[#3730A3] text-white px-2.5 py-1.5 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  OAuth <ExternalLink className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {oauthNotice && <p className="text-xs text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2">{oauthNotice}</p>}
+        <span className="font-mono-num text-[11px] px-2.5 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          CITY: {user.city.toUpperCase()}
+        </span>
       </div>
 
       {/* Craving Search Box */}
-      <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
-        <h3 className="text-base font-extrabold">{t("food_title")}</h3>
+      <div className="ledger-sheet p-5 space-y-3">
+        <h3 className="font-editorial text-lg font-semibold">{t("food_title")}</h3>
         <div className="flex flex-wrap gap-2">
           <input
             value={craving}

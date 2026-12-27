@@ -95,6 +95,12 @@ export const mobileApi = {
   updateOnboarding: (payload: Record<string, unknown>) =>
     apiFetch<UserProfile>("/api/auth/onboarding", { method: "PATCH", body: JSON.stringify(payload) }),
 
+  resetAccount: (scope: "preferences" | "expenses" | "full") =>
+    apiFetch<{ reset: boolean; scope: string; user: UserProfile }>("/api/auth/reset", {
+      method: "POST",
+      body: JSON.stringify({ scope }),
+    }),
+
   getDashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),
 
   listExpenses: () => apiFetch<Expense[]>("/api/expenses"),

@@ -67,6 +67,15 @@ export const api = {
 
   seedDemo: () => apiFetch<{ seeded: boolean; user: UserProfile }>("/api/auth/seed-demo", { method: "POST" }),
 
+  updateProfile: (name: string) =>
+    apiFetch<UserProfile>("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ name }) }),
+
+  resetAccount: (scope: "preferences" | "expenses" | "full") =>
+    apiFetch<{ reset: boolean; scope: string; user: UserProfile }>("/api/auth/reset", {
+      method: "POST",
+      body: JSON.stringify({ scope }),
+    }),
+
   getDashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),
 
   listExpenses: (params?: { category?: string; intent_tier?: string; triage_status?: string }) => {
