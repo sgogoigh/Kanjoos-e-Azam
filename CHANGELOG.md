@@ -6,6 +6,15 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 2 (2026-12-27)
 
+### Added — Feature 1: 24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker)
+- **Backend (`models.py`, `engines/cooloff.py`, `routers/sprint2.py`, `demo_seed.py`):**
+  - Added `CoolOffItem` model & REST APIs (`GET/POST /api/cooloff`, `POST /api/cooloff/{id}/checkin-voice`, `POST /api/cooloff/{id}/resolve`, `DELETE /api/cooloff/{id}`).
+  - Uses `sarvam-prism` to score impulse regret likelihood (midnight Myntra/Amazon/Flipkart/Instamart buys vs essential medicines) and `sarvam-105b-conversations` + `bulbul` to synthesize playful 10 AM morning check-ins in the user's language.
+  - Resisting drops the full item amount directly into the user's Savings Goal Jar (+50 Kanjoos XP); consciously buying logs a guilt-free `Expense`.
+- **Web (`MoneyToolsPanel.tsx`) & Mobile (`ToolsScreen.tsx`, `notifications.ts`):**
+  - Added **24h Cool-Off Vault** as the primary tab in Money Tools with live Prism regret badges, 1-click Myntra/Amazon/Instamart quick-fills, 10 AM Voice Check-In playback, Skip → Goal Jar (+50 XP), Still Buy, and automatic on-device 10 AM push notification scheduling on mobile (`scheduleCoolOffCheckinNotification`).
+- **Verification:** `44 / 44` offline pytest (`1.48s`), live `sarvam-prism` + `bulbul` check-in test (`3.63s`), `web/` `tsc --noEmit` + `next build`, and `mobile/` `tsc --noEmit` all passing (total: **114 pytest cases**).
+
 ### Added — Full 22-Language UI Localization, Mobile-Native Killer UX & Features 2–9 (Feature 10 Excluded)
 - **Full 22-Language Dynamic UI Localization (`backend/app/engines/i18n_ui.py`, `web/src/lib/i18n.tsx`, `mobile/src/lib/i18n.tsx`):**
   - Translates all 59 static UI navigation tabs, headings, KPI cards, filter pills, and action buttons into any of the 22 scheduled Indian languages + English (`GET /api/sarvam/ui-strings/{lang_code}`) via `sarvam-105b` JSON localization (core languages) and concurrent `sarvam-translate:v1` (extended scheduled languages), backed by disk JSON cache (`backend/app/data/i18n_cache/`) + browser `localStorage` / mobile `AsyncStorage` caching.

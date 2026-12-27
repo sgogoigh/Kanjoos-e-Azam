@@ -19,13 +19,14 @@ import { useI18n } from "../lib/i18n";
 import {
   DailyReminderState,
   getDailyReminderState,
+  scheduleCoolOffCheckinNotification,
   scheduleDailyKanjoosReminders,
   triggerTestBriefingNotification,
 } from "../lib/notifications";
 import { COLORS } from "../theme/colors";
 import type { UserProfile } from "../types/api";
 
-type ToolTab = "reminders" | "splitwise" | "subs" | "statement" | "chillar" | "clone" | "vault" | "bots";
+type ToolTab = "cooloff" | "reminders" | "splitwise" | "subs" | "statement" | "chillar" | "clone" | "vault" | "bots";
 
 interface Props {
   user: UserProfile;
@@ -34,8 +35,15 @@ interface Props {
 
 export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
   const { t } = useI18n();
-  const [subTab, setSubTab] = useState<ToolTab>("reminders");
+  const [subTab, setSubTab] = useState<ToolTab>("cooloff");
   const [busy, setBusy] = useState(false);
+
+  // F1: 24-Hour Cool-Off Vault
+  const [cooloff, setCooloff] = useState<Record<string, unknown> | null>(null);
+  const [coName, setCoName] = useState("");
+  const [coMerchant, setCoMerchant] = useState("Myntra");
+  const [coAmt, setCoAmt] = useState("2499");
+  const [coReason, setCoReason] = useState("Midnight sale craving");
 
   // Push Notifications (8:30 AM & 9:30 PM)
   const [reminders, setReminders] = useState<DailyReminderState>({
@@ -75,6 +83,7 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
   const [botReply, setBotReply] = useState<string | null>(null);
 
   useEffect(() => {
+    mobileApi.listCoolOff().then(setCooloff).catch(() => {});
     getDailyReminderState().then(setReminders).catch(() => {});
     mobileApi
       .listSplitwiseGroups()
@@ -108,6 +117,7 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
   }
 
   const PILLS: Array<{ id: ToolTab; label: string }> = [
+    { id: "cooloff", label: `🧊 ${t("tool_cooloff")}` },
     { id: "reminders", label: "🔔 8:30/9:30 Alerts" },
     { id: "splitwise", label: `🤝 ${t("tool_splitwise")}` },
     { id: "subs", label: `🔪 ${t("tool_subscriptions")}` },
@@ -133,6 +143,137 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container}>
         {busy && <ActivityIndicator color={COLORS.emerald} />}
+
+        {/* ── F1: 24-HOUR "PAUSE & COOL-OFF" VAULT (ANTI-IMPULSE CART BLOCKER) ── */}
+        {subTab === "cooloff" && (
+          <View style={{ gap: 12 }}>
+            <View style={styles.darkCard}>
+              <Text style={styles.darkLabel}>24H COOL-OFF VAULT · SAVED BY RESISTING</Text>
+              <Text style={styles.darkVal}>{formatINR(Number(cooloff?.total_resisted_inr || 0))}</Text>
+              <Text style={styles.darkSub}>
+                Parked: {formatINR(Number(cooloff?.active_parked_inr || 0))} · Ready for 10 AM Check-In:{" "}
+                {String(cooloff?.ready_count || 0)}
+              </Text>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.title}>🧊 {t("tool_cooloff")}</Text>
+              <Text style={styles.muted}>
+                Park tempting midnight buys here — Sarvam Prism scores regret risk and schedules a 10 AM push reminder so you can drop skipped rupees into your Goal Jar!
+              </Text>
+              <TextInput
+                value={coName}
+                onChangeText={setCoName}
+                placeholder="Item (e.g. Puma RS-X Sneakers)"
+                style={styles.input}
+              />
+              <View style={styles.row}>
+                <TextInput value={coMerchant} onChangeText={setCoMerchant} placeholder="Myntra / Amazon" style={[styles.input, { flex: 1 }]} />
+                <TextInput value={coAmt} onChangeText={setCoAmt} keyboardType="numeric" placeholder="₹" style={[styles.input, { width: 92 }]} />
+              </View>
+              <TextInput value={coReason} onChangeText={setCoReason} placeholder="Why right now?" style={styles.input} />
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: COLORS.saffron }]}
+                onPress={async () => {
+                  const amt = Number(coAmt);
+                  if (!coName.trim() || !amt) return;
+                  setBusy(true);
+                  try {
+                    const res = await mobileApi.parkCoolOff({
+                      item_name: coName.trim(),
+                      merchant: coMerchant.trim() || "Online Store",
+                      amount: amt,
+                      reason: coReason.trim(),
+                      next_10am_ist: true,
+                    });
+                    setCooloff(res.summary as Record<string, unknown>);
+                    const parkedItem = res.item as Record<string, unknown>;
+                    const scheduled = await scheduleCoolOffCheckinNotification(
+                      String(parkedItem.item_name),
+                      String(parkedItem.merchant),
+                      amt,
+                      String(parkedItem.unlock_at)
+                    );
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                    Alert.alert(
+                      "Parked in Cool-Off Vault!",
+                      `${String((res.risk_analysis as Record<string, unknown>)?.explanation || "")}${
+                        scheduled ? "\n\n🔔 Push check-in scheduled for 10:00 AM!" : ""
+                      }`
+                    );
+                    setCoName("");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <Text style={styles.primaryBtnText}>🧊 Park Until Tomorrow 10 AM</Text>
+              </TouchableOpacity>
+            </View>
+
+            {((cooloff?.items as Array<Record<string, unknown>>) || []).map((item) => {
+              const id = String(item.id);
+              const isCooling = item.status === "cooling";
+              return (
+                <View key={id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.label}>{String(item.item_name)}</Text>
+                    <Text style={styles.amount}>{formatINR(Number(item.amount || 0))}</Text>
+                  </View>
+                  <Text style={styles.muted}>
+                    {String(item.merchant)} · {String(item.countdown_label)} ·{" "}
+                    {Math.round(Number(item.impulse_regret_score || 0) * 100)}% Regret ({String(item.prism_model)})
+                  </Text>
+                  {isCooling && (
+                    <View style={styles.row}>
+                      <TouchableOpacity
+                        style={styles.chipBtn}
+                        onPress={async () => {
+                          setBusy(true);
+                          try {
+                            const v = await mobileApi.coolOffCheckinVoice(id);
+                            if (v.audio?.audio_base64) {
+                              await playBase64AudioNative(v.audio.audio_base64, v.audio.mime_type);
+                            } else {
+                              Alert.alert("10 AM Check-In", v.message);
+                            }
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <Text style={styles.chipBtnText}>🔊 Check-In Voice</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.chipBtn, { backgroundColor: COLORS.emeraldSoft }]}
+                        onPress={async () => {
+                          const r = await mobileApi.resolveCoolOff(id, "resisted");
+                          setCooloff(r.summary as Record<string, unknown>);
+                          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                          await onRefreshWorkspace();
+                          Alert.alert("Willpower Win!", String(r.message));
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: COLORS.emerald }}>🎉 Skip → Jar (+50 XP)</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.chipBtn}
+                        onPress={async () => {
+                          const r = await mobileApi.resolveCoolOff(id, "bought");
+                          setCooloff(r.summary as Record<string, unknown>);
+                          await onRefreshWorkspace();
+                          Alert.alert("Logged!", String(r.message));
+                        }}
+                      >
+                        <Text style={styles.chipBtnText}>🛒 Still Buy</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {/* ── SCHEDULED DAILY LOCAL PUSH NOTIFICATIONS (8:30 AM & 9:30 PM) ── */}
         {subTab === "reminders" && (

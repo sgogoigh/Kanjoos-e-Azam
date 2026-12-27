@@ -110,3 +110,31 @@ export async function triggerTestBriefingNotification(): Promise<void> {
     },
   });
 }
+
+export async function scheduleCoolOffCheckinNotification(
+  itemName: string,
+  merchant: string,
+  amountInr: number,
+  unlockIso: string
+): Promise<boolean> {
+  try {
+    const perm = await Notifications.requestPermissionsAsync();
+    if (!perm.granted) return false;
+    const unlockMs = Date.parse(unlockIso);
+    const delaySec = Math.max(60, Math.round((unlockMs - Date.now()) / 1000));
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `🧊 24h Cool-Off Ready: ${itemName}`,
+        body: `Still want ${itemName} (₹${Math.round(amountInr)}) on ${merchant}? Skip it to drop ₹${Math.round(amountInr)} straight into your Goal Jar!`,
+        data: { targetTab: "toolkit", action: "cooloff_checkin" },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: delaySec,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

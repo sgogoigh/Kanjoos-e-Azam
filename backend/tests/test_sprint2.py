@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.engines.chillar import compute_chillar_roundup, evaluate_sale_shield
+from app.engines.cooloff import compute_unlock_time, evaluate_impulse_regret_risk
 from app.engines.i18n_ui import BASE_UI_STRINGS, get_localized_ui_strings
 from app.engines.splitwise import compute_minimal_settlements
 from app.engines.statement_audit import audit_bank_csv_with_purposes
@@ -222,6 +223,81 @@ def test_vault_document_and_bot_webhooks(client: TestClient, auth_headers: dict)
     assert "WhatsApp" in sim.json()["bot_reply"]
 
 
+# ── Feature 1: 24-Hour "Pause & Cool-Off" Vault Tests ────────────────────────
+
+def test_cooloff_unlock_math_and_regret_heuristic_edge_cases():
+    from datetime import datetime, timezone
+
+    # 11:30 PM IST (18:00 UTC) -> tomorrow 10:00 AM IST is 10.5 hours away (04:30 UTC next day)
+    late_utc = datetime(2026, 12, 26, 18, 0, tzinfo=timezone.utc)
+    unlock_10am = compute_unlock_time(late_utc, next_10am_ist=True)
+    assert unlock_10am == datetime(2026, 12, 27, 4, 30, tzinfo=timezone.utc)
+
+    # Clamps unreasonable cooloff hours to [1, 168]
+    unlock_24 = compute_unlock_time(late_utc, cooloff_hours=24, next_10am_ist=False)
+    assert int((unlock_24 - late_utc).total_seconds()) == 24 * 3600
+
+
+def test_cooloff_vault_lifecycle_resist_drops_to_jar_and_bought_logs_expense(client: TestClient, auth_headers: dict):
+    # 1. Park ₹2,499 Myntra Sneakers
+    park = client.post(
+        "/api/cooloff",
+        headers=auth_headers,
+        json={
+            "item_name": "Puma RS-X Sneakers",
+            "merchant": "Myntra",
+            "amount": 2499,
+            "reason": "Midnight Instagram ad",
+            "cooloff_hours": 24,
+            "use_sarvam": False,
+        },
+    )
+    assert park.status_code == 200
+    d1 = park.json()
+    assert d1["risk_analysis"]["risk_label"] == "high"
+    item1_id = d1["item"]["id"]
+    assert d1["summary"]["active_parked_inr"] == 2499.0
+
+    # Check-in voice script (offline template fallback)
+    chk = client.post(f"/api/cooloff/{item1_id}/checkin-voice?include_audio=false&use_sarvam=false", headers=auth_headers)
+    assert chk.status_code == 200
+    assert "2,499" in chk.json()["message"]
+
+    # 2. Resist temptation -> drops ₹2,499 straight into Goal Jar + awards +50 Kanjoos XP
+    resisted = client.post(
+        f"/api/cooloff/{item1_id}/resolve",
+        headers=auth_headers,
+        json={"decision": "resisted"},
+    )
+    assert resisted.status_code == 200
+    rbody = resisted.json()
+    assert rbody["goal_jar"]["current_saved"] == 2499.0
+    assert rbody["total_claimed_savings"] == 2499.0
+    assert rbody["kanjoos_xp"] >= 50
+    assert rbody["summary"]["total_resisted_inr"] == 2499.0
+
+    # Double-resolve guard must fail cleanly with 400
+    dup = client.post(f"/api/cooloff/{item1_id}/resolve", headers=auth_headers, json={"decision": "resisted"})
+    assert dup.status_code == 400
+
+    # 3. Park another item & decide "bought" -> cleanly logs an Expense without guilt
+    park2 = client.post(
+        "/api/cooloff",
+        headers=auth_headers,
+        json={"item_name": "Ergonomic Laptop Stand", "merchant": "Amazon", "amount": 1200, "use_sarvam": False},
+    ).json()
+    item2_id = park2["item"]["id"]
+    bought = client.post(
+        f"/api/cooloff/{item2_id}/resolve",
+        headers=auth_headers,
+        json={"decision": "bought"},
+    )
+    assert bought.status_code == 200
+    assert bought.json()["logged_expense_id"] is not None
+    exps = client.get("/api/expenses", headers=auth_headers).json()
+    assert any(e["merchant"] == "Amazon" and e["amount"] == 1200.0 for e in exps)
+
+
 # ── Live Sarvam Sprint 2 Tests (22-Lang UI Localization & Vault Translation) ─
 
 @pytest.mark.live_sarvam
@@ -262,3 +338,42 @@ def test_live_vault_bilingual_translation_via_sarvam(client: TestClient, auth_he
     assert tr.status_code == 200
     translated = tr.json()["document"]["translated_text"].lower()
     assert "apollo" in translated or "80d" in translated or "receipt" in translated or "hospital" in translated
+
+
+@pytest.mark.live_sarvam
+@pytest.mark.asyncio
+async def test_live_cooloff_prism_regret_scoring_and_bulbul_checkin(client: TestClient, auth_headers: dict):
+    sneakers = await evaluate_impulse_regret_risk(
+        item_name="Limited Edition Sneakers",
+        merchant="Myntra",
+        amount=2499,
+        reason="Saw an Instagram reel at midnight",
+        use_sarvam=True,
+    )
+    medicine = await evaluate_impulse_regret_risk(
+        item_name="Apollo Pharmacy Fever Tablets & ORS",
+        merchant="Apollo Pharmacy",
+        amount=180,
+        category="health",
+        reason="Doctor prescribed fever medicine",
+        use_sarvam=True,
+    )
+    assert sneakers["model"] == "sarvam-prism"
+    assert sneakers["regret_score"] > medicine["regret_score"], (
+        f"Expected midnight Myntra sneakers ({sneakers['regret_score']}) > medicine ({medicine['regret_score']})"
+    )
+
+    # Full live check-in voice synthesis via sarvam-105b-conversations + bulbul
+    parked = client.post(
+        "/api/cooloff",
+        headers=auth_headers,
+        json={"item_name": "Puma Sneakers", "merchant": "Myntra", "amount": 2499, "use_sarvam": True},
+    ).json()
+    voice = client.post(
+        f"/api/cooloff/{parked['item']['id']}/checkin-voice?include_audio=true&use_sarvam=true",
+        headers=auth_headers,
+    )
+    assert voice.status_code == 200
+    vb = voice.json()
+    assert vb["message"]
+    assert vb["audio"] and len(vb["audio"]["audio_base64"]) > 1000

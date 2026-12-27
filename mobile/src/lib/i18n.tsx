@@ -54,6 +54,7 @@ export const DEFAULT_UI_STRINGS: Record<string, string> = {
   coach_title: "Munim-ji Multilingual Voice Coach",
   coach_briefing: "15s Morning Briefing",
   coach_live_call: "Call Munim-ji Live",
+  tool_cooloff: "24h Cool-Off Vault",
   tool_splitwise: "Splitwise & Flatmates",
   tool_subscriptions: "Subscription Assassin",
   tool_email_statement: "Email Annotated Statement",

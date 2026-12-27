@@ -232,6 +232,29 @@ export const api = {
       `/api/sarvam/ui-strings/${encodeURIComponent(languageCode)}`
     ),
 
+  // Feature 1: 24-Hour "Pause & Cool-Off" Vault
+  listCoolOff: () => apiFetch<Record<string, unknown>>("/api/cooloff"),
+  parkCoolOff: (payload: {
+    item_name: string;
+    merchant: string;
+    amount: number;
+    category?: string;
+    reason?: string;
+    cooloff_hours?: number;
+    next_10am_ist?: boolean;
+  }) => apiFetch<Record<string, unknown>>("/api/cooloff", { method: "POST", body: JSON.stringify(payload) }),
+  coolOffCheckinVoice: (itemId: string) =>
+    apiFetch<{ item_id: string; message: string; llm_model: string; audio?: { audio_base64: string; mime_type: string } | null }>(
+      `/api/cooloff/${itemId}/checkin-voice?include_audio=true&use_sarvam=true`,
+      { method: "POST" }
+    ),
+  resolveCoolOff: (itemId: string, decision: "resisted" | "bought", goal_jar_id?: string) =>
+    apiFetch<Record<string, unknown>>(`/api/cooloff/${itemId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ decision, goal_jar_id: goal_jar_id || null }),
+    }),
+  deleteCoolOff: (itemId: string) => apiFetch<{ deleted: boolean }>(`/api/cooloff/${itemId}`, { method: "DELETE" }),
+
   // Feature 2: Splitwise & Flatmates Settlement
   listSplitwiseGroups: () =>
     apiFetch<{

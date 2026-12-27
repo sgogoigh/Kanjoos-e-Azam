@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.models import (
     BulkGroceryItem,
     CommuteLog,
+    CoolOffItem,
     Expense,
     ExpenseLineItem,
     GoalJar,
@@ -311,6 +312,37 @@ def seed_realistic_indian_data(db: Session, user: User) -> None:
         [
             BulkGroceryItem(user_id=user.id, item_name="Amul Milk 1L Pack (Weekly)", estimated_price=340.0, added_from_merchant="Blinkit"),
             BulkGroceryItem(user_id=user.id, item_name="Eggs 12-pc Tray", estimated_price=96.0, added_from_merchant="Blinkit"),
+            # Feature 1: 24-Hour Cool-Off Vault (1 ready for 10 AM check-in, 1 actively cooling)
+            CoolOffItem(
+                user_id=user.id,
+                item_name="Puma RS-X Sneakers",
+                merchant="Myntra",
+                amount=2499.0,
+                category="shopping",
+                reason="11:45 PM Instagram sneaker drop ad",
+                impulse_regret_score=0.89,
+                regret_risk_label="high",
+                prism_model="sarvam-prism",
+                cooloff_hours=24,
+                status="cooling",
+                parked_at=now - timedelta(hours=25),
+                unlock_at=now - timedelta(hours=1),
+            ),
+            CoolOffItem(
+                user_id=user.id,
+                item_name="Keychron Wireless Mechanical Keyboard",
+                merchant="Amazon",
+                amount=3499.0,
+                category="shopping",
+                reason="Flash deal browsing after work",
+                impulse_regret_score=0.76,
+                regret_risk_label="high",
+                prism_model="sarvam-prism",
+                cooloff_hours=24,
+                status="cooling",
+                parked_at=now - timedelta(hours=5),
+                unlock_at=now + timedelta(hours=19),
+            ),
         ]
     )
     user.total_claimed_savings = 1140.0

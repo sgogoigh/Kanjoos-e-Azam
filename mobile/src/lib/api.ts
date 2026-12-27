@@ -208,6 +208,27 @@ export const mobileApi = {
       `/api/sarvam/ui-strings/${encodeURIComponent(languageCode)}`
     ),
 
+  // Feature 1: 24-Hour "Pause & Cool-Off" Vault
+  listCoolOff: () => apiFetch<Record<string, unknown>>("/api/cooloff"),
+  parkCoolOff: (payload: {
+    item_name: string;
+    merchant: string;
+    amount: number;
+    reason?: string;
+    cooloff_hours?: number;
+    next_10am_ist?: boolean;
+  }) => apiFetch<Record<string, unknown>>("/api/cooloff", { method: "POST", body: JSON.stringify(payload) }),
+  coolOffCheckinVoice: (itemId: string) =>
+    apiFetch<{ message: string; audio?: { audio_base64: string; mime_type: string } | null }>(
+      `/api/cooloff/${itemId}/checkin-voice?include_audio=true&use_sarvam=true`,
+      { method: "POST" }
+    ),
+  resolveCoolOff: (itemId: string, decision: "resisted" | "bought") =>
+    apiFetch<Record<string, unknown>>(`/api/cooloff/${itemId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }),
+
   // Feature 2: Splitwise & Flatmates
   listSplitwiseGroups: () =>
     apiFetch<{

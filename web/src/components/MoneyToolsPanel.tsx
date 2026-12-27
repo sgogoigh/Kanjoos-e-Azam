@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bot,
   CheckCircle2,
+  Clock,
   Coins,
   CreditCard,
   Download,
@@ -15,6 +16,8 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
+  ShoppingBag,
+  Snowflake,
   Square,
   Trash2,
   Users,
@@ -25,7 +28,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatINR, playBase64Audio } from "@/lib/platform";
 import type { SarvamLanguage, UserProfile } from "@/types/api";
 
-type ToolSubTab = "splitwise" | "subs" | "statement" | "chillar" | "clone" | "vault" | "bots";
+type ToolSubTab = "cooloff" | "splitwise" | "subs" | "statement" | "chillar" | "clone" | "vault" | "bots";
 
 interface Props {
   user: UserProfile;
@@ -40,8 +43,19 @@ const SAMPLE_BANK_CSV = `Date,Narration,Debit
 
 export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
   const { t } = useI18n();
-  const [subTab, setSubTab] = useState<ToolSubTab>("splitwise");
+  const [subTab, setSubTab] = useState<ToolSubTab>("cooloff");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+
+  // F1: 24-Hour "Pause & Cool-Off" Vault
+  const [cooloffData, setCooloffData] = useState<Record<string, unknown> | null>(null);
+  const [coItemName, setCoItemName] = useState("");
+  const [coMerchant, setCoMerchant] = useState("Myntra");
+  const [coAmount, setCoAmount] = useState("");
+  const [coReason, setCoReason] = useState("");
+  const [coWakeMode, setCoWakeMode] = useState<"24h" | "10am" | "48h">("10am");
+  const [coBusy, setCoBusy] = useState(false);
+  const [coSpeakingId, setCoSpeakingId] = useState<string | null>(null);
+  const [coVoiceReply, setCoVoiceReply] = useState<Record<string, string>>({});
 
   // F2: Splitwise
   const [swMode, setSwMode] = useState<"live" | "sandbox">("sandbox");
@@ -109,6 +123,10 @@ export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
     setTimeout(() => setStatusBanner(null), 5000);
   }
 
+  async function loadCoolOff() {
+    setCooloffData(await api.listCoolOff());
+  }
+
   async function loadSplitwise() {
     const r = await api.listSplitwiseGroups();
     setSwMode(r.splitwise_mode);
@@ -139,6 +157,7 @@ export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
   }
 
   useEffect(() => {
+    loadCoolOff().catch(() => {});
     loadSplitwise().catch(() => {});
     loadSubs().catch(() => {});
     loadChillar().catch(() => {});
@@ -147,6 +166,7 @@ export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
   }, []);
 
   const SUBTABS: Array<{ id: ToolSubTab; label: string; icon: typeof Users }> = [
+    { id: "cooloff", label: t("tool_cooloff"), icon: Snowflake },
     { id: "splitwise", label: t("tool_splitwise"), icon: Users },
     { id: "subs", label: t("tool_subscriptions"), icon: CreditCard },
     { id: "statement", label: t("tool_email_statement"), icon: Mail },
@@ -157,6 +177,56 @@ export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
   ];
 
   // ── Handlers ───────────────────────────────────────────────────────────────
+
+  async function handleParkCoolOff() {
+    const amt = Number(coAmount);
+    if (!coItemName.trim() || !amt || amt <= 0) return;
+    setCoBusy(true);
+    try {
+      const res = await api.parkCoolOff({
+        item_name: coItemName.trim(),
+        merchant: coMerchant.trim() || "Online Store",
+        amount: amt,
+        reason: coReason.trim(),
+        cooloff_hours: coWakeMode === "48h" ? 48 : 24,
+        next_10am_ist: coWakeMode === "10am",
+      });
+      setCooloffData(res.summary as Record<string, unknown>);
+      const risk = res.risk_analysis as Record<string, unknown> | undefined;
+      notify(
+        `🧊 Parked "${coItemName.trim()}" (${formatINR(amt)})! ${String(risk?.explanation || "Check back at 10 AM tomorrow!")}`
+      );
+      setCoItemName("");
+      setCoAmount("");
+      setCoReason("");
+    } catch (e) {
+      notify(`Cool-Off error: ${(e as Error).message}`);
+    } finally {
+      setCoBusy(false);
+    }
+  }
+
+  async function handleCoolOffVoice(itemId: string) {
+    setCoSpeakingId(itemId);
+    try {
+      const res = await api.coolOffCheckinVoice(itemId);
+      setCoVoiceReply((prev) => ({ ...prev, [itemId]: res.message }));
+      if (res.audio?.audio_base64) {
+        await playBase64Audio(res.audio.audio_base64, res.audio.mime_type);
+      }
+    } catch (e) {
+      notify(`Voice check-in error: ${(e as Error).message}`);
+    } finally {
+      setCoSpeakingId(null);
+    }
+  }
+
+  async function handleResolveCoolOff(itemId: string, decision: "resisted" | "bought") {
+    const res = await api.resolveCoolOff(itemId, decision);
+    setCooloffData(res.summary as Record<string, unknown>);
+    notify(String(res.message || "Cool-Off item updated!"));
+    onRefreshWorkspace();
+  }
 
   async function handleSyncSplitwise() {
     setSwBusy(true);
@@ -375,6 +445,202 @@ export default function MoneyToolsPanel({ user, onRefreshWorkspace }: Props) {
 
       {statusBanner && (
         <div className="rounded-2xl bg-emerald-900 text-white px-4 py-2.5 text-xs font-bold">{statusBanner}</div>
+      )}
+
+      {/* ── F1: 24-HOUR "PAUSE & COOL-OFF" VAULT (ANTI-IMPULSE CART BLOCKER) ── */}
+      {subTab === "cooloff" && (
+        <div className="space-y-4">
+          <div className="rounded-3xl bg-[#122620] text-white p-5 grid sm:grid-cols-3 gap-4">
+            <div>
+              <p className="text-[11px] uppercase text-emerald-200 font-bold">Parked in Cool-Off Vault</p>
+              <p className="text-2xl font-extrabold tabular-nums">
+                {formatINR(Number(cooloffData?.active_parked_inr || 0))}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase text-amber-200 font-bold">Resisted &amp; Dropped into Jars</p>
+              <p className="text-2xl font-extrabold tabular-nums text-amber-300">
+                {formatINR(Number(cooloffData?.total_resisted_inr || 0))}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase text-sky-200 font-bold">Ready for 10 AM Check-In</p>
+              <p className="text-2xl font-extrabold tabular-nums text-sky-300">
+                {String(cooloffData?.ready_count || 0)} item(s)
+              </p>
+            </div>
+          </div>
+
+          {/* Park a Temptation Card */}
+          <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
+            <div>
+              <h3 className="text-base font-extrabold text-[#122620] flex items-center gap-2">
+                <Snowflake className="w-4 h-4 text-[#0F766E]" /> {t("tool_cooloff")}
+              </h3>
+              <p className="text-xs text-[#6B655E]">
+                Tempted by a midnight Myntra, Amazon, Flipkart, or Instamart buy? Park it here — Sarvam Prism scores regret risk, and tomorrow at 10 AM Bulbul checks in so you can drop the saved rupees straight into your Goal Jar!
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { name: "Puma RS-X Sneakers", merchant: "Myntra", amount: "2499", reason: "Midnight sneaker reel" },
+                { name: "Wireless Gaming Mouse", merchant: "Amazon", amount: "1899", reason: "Lightning deal" },
+                { name: "Midnight Gelato + Brownies", merchant: "Swiggy Instamart", amount: "460", reason: "11:45 PM craving" },
+              ].map((ex) => (
+                <button
+                  key={ex.name}
+                  type="button"
+                  onClick={() => {
+                    setCoItemName(ex.name);
+                    setCoMerchant(ex.merchant);
+                    setCoAmount(ex.amount);
+                    setCoReason(ex.reason);
+                  }}
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-amber-50 border border-[#EAE2D6] font-semibold cursor-pointer"
+                >
+                  Try: {ex.merchant} ₹{ex.amount} ({ex.name})
+                </button>
+              ))}
+            </div>
+
+            <div className="grid sm:grid-cols-4 gap-2">
+              <input
+                value={coItemName}
+                onChange={(e) => setCoItemName(e.target.value)}
+                placeholder="What do you want to buy? (e.g. Sneakers)"
+                className="sm:col-span-2 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2 text-xs"
+              />
+              <input
+                value={coMerchant}
+                onChange={(e) => setCoMerchant(e.target.value)}
+                placeholder="Myntra / Amazon / Flipkart"
+                className="rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                value={coAmount}
+                onChange={(e) => setCoAmount(e.target.value)}
+                placeholder="₹ Amount"
+                className="rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2 text-xs"
+              />
+              <input
+                value={coReason}
+                onChange={(e) => setCoReason(e.target.value)}
+                placeholder="Why right now? (e.g. Midnight Instagram ad)"
+                className="sm:col-span-2 rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2 text-xs"
+              />
+              <select
+                value={coWakeMode}
+                onChange={(e) => setCoWakeMode(e.target.value as "24h" | "10am" | "48h")}
+                className="rounded-xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2 text-xs font-bold"
+              >
+                <option value="10am">Wake Tomorrow 10:00 AM IST</option>
+                <option value="24h">Freeze for 24 Hours</option>
+                <option value="48h">Deep Freeze (48 Hours)</option>
+              </select>
+              <button
+                onClick={handleParkCoolOff}
+                disabled={coBusy || !coItemName.trim() || !coAmount}
+                className="rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white px-4 py-2 text-xs font-extrabold disabled:opacity-40 cursor-pointer"
+              >
+                {coBusy ? "Scoring with Prism..." : "🧊 Park & Cool Off"}
+              </button>
+            </div>
+          </div>
+
+          {/* Parked & Ready-for-Check-In Items */}
+          <div className="grid md:grid-cols-2 gap-3">
+            {((cooloffData?.items as Array<Record<string, unknown>>) || []).map((item) => {
+              const id = String(item.id);
+              const disp = String(item.display_status || item.status);
+              const isReady = disp === "ready_check_in";
+              const isCooling = item.status === "cooling";
+              const riskLabel = String(item.regret_risk_label || "high");
+              const riskPct = Math.round(Number(item.impulse_regret_score || 0) * 100);
+              return (
+                <div
+                  key={id}
+                  className={`rounded-3xl p-4 space-y-3 border ${
+                    isReady
+                      ? "bg-amber-50/70 border-amber-300 shadow-sm"
+                      : item.status === "resisted"
+                      ? "bg-emerald-50/60 border-emerald-200"
+                      : "bg-white border-[#EAE2D6]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                            isReady
+                              ? "bg-amber-200 text-amber-950"
+                              : item.status === "resisted"
+                              ? "bg-emerald-200 text-emerald-950"
+                              : "bg-sky-100 text-sky-900"
+                          }`}
+                        >
+                          <Clock className="w-3 h-3" /> {String(item.countdown_label)}
+                        </span>
+                        <span
+                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                            riskLabel === "high"
+                              ? "bg-rose-100 text-rose-800"
+                              : riskLabel === "medium"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {riskPct}% Regret ({String(item.prism_model)})
+                        </span>
+                      </div>
+                      <h4 className="font-extrabold text-sm text-[#122620] mt-1.5">{String(item.item_name)}</h4>
+                      <p className="text-xs text-[#6B655E]">
+                        {String(item.merchant)}
+                        {item.reason ? ` · ${String(item.reason)}` : ""}
+                      </p>
+                    </div>
+                    <span className="text-lg font-extrabold tabular-nums text-[#122620]">
+                      {formatINR(Number(item.amount || 0))}
+                    </span>
+                  </div>
+
+                  {coVoiceReply[id] && (
+                    <p className="text-xs bg-white/90 border border-[#EAE2D6] rounded-xl p-2.5 italic text-[#1C1917]">
+                      &ldquo;{coVoiceReply[id]}&rdquo;
+                    </p>
+                  )}
+
+                  {isCooling && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        onClick={() => handleCoolOffVoice(id)}
+                        disabled={coSpeakingId === id}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#122620] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />{" "}
+                        {coSpeakingId === id ? "Speaking..." : "10 AM Voice Check-In"}
+                      </button>
+                      <button
+                        onClick={() => handleResolveCoolOff(id, "resisted")}
+                        className="rounded-xl bg-[#0F766E] hover:bg-emerald-800 text-white px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        🎉 Skip — Drop {formatINR(Number(item.amount || 0))} to Jar (+50 XP)
+                      </button>
+                      <button
+                        onClick={() => handleResolveCoolOff(id, "bought")}
+                        className="inline-flex items-center gap-1 rounded-xl bg-white border border-[#EAE2D6] px-2.5 py-1.5 text-[11px] font-bold text-[#6B655E] hover:text-[#122620] cursor-pointer"
+                      >
+                        <ShoppingBag className="w-3 h-3" /> Still Buy
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* ── F2: SPLITWISE & FLATMATES SETTLEMENT ── */}

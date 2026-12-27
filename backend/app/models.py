@@ -84,6 +84,7 @@ class User(Base):
     mcp_connections: Mapped[list[MCPConnection]] = relationship(back_populates="user", cascade="all, delete-orphan")
     shared_groups: Mapped[list[SharedGroup]] = relationship(back_populates="user", cascade="all, delete-orphan")
     vault_documents: Mapped[list[VaultDocument]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    cooloff_items: Mapped[list[CoolOffItem]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Expense(Base):
@@ -284,6 +285,31 @@ class VaultDocument(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     user: Mapped[User] = relationship(back_populates="vault_documents")
+
+
+class CoolOffItem(Base):
+    """Feature 1: 24-Hour 'Pause & Cool-Off' Anti-Impulse Cart Blocker."""
+
+    __tablename__ = "cooloff_items"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True)
+    item_name: Mapped[str] = mapped_column(String(180))
+    merchant: Mapped[str] = mapped_column(String(120), default="Online Store")
+    amount: Mapped[float] = mapped_column(Float)
+    category: Mapped[str] = mapped_column(String(48), default="shopping")
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    impulse_regret_score: Mapped[float] = mapped_column(Float, default=0.75)
+    regret_risk_label: Mapped[str] = mapped_column(String(24), default="high")  # high | medium | low
+    prism_model: Mapped[str] = mapped_column(String(48), default="heuristic")
+    cooloff_hours: Mapped[int] = mapped_column(Integer, default=24)
+    status: Mapped[str] = mapped_column(String(24), default="cooling", index=True)  # cooling | resisted | bought
+    parked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    unlock_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    saved_to_jar_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="cooloff_items")
 
 
 class BulkGroceryItem(Base):

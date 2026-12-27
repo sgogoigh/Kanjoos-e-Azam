@@ -69,6 +69,7 @@ BASE_UI_STRINGS: dict[str, str] = {
     "coach_title": "Munim-ji Multilingual Voice Coach",
     "coach_briefing": "15s Morning Briefing",
     "coach_live_call": "Call Munim-ji Live",
+    "tool_cooloff": "24h Cool-Off Vault",
     "tool_splitwise": "Splitwise & Flatmates",
     "tool_subscriptions": "Subscription Assassin",
     "tool_email_statement": "Email Annotated Statement",
@@ -96,8 +97,8 @@ def _load_disk_cache(lang_code: str) -> dict[str, str] | None:
         return None
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and set(BASE_UI_STRINGS.keys()).issubset(data.keys()):
-            return {k: str(data[k]) for k in BASE_UI_STRINGS}
+        if isinstance(data, dict) and len(data) >= int(len(BASE_UI_STRINGS) * 0.85):
+            return {k: str(data.get(k) or BASE_UI_STRINGS[k]) for k in BASE_UI_STRINGS}
     except Exception:
         return None
     return None

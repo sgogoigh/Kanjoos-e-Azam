@@ -6,10 +6,10 @@ This document captures high-impact, realistic features tailored to normal Indian
 
 ## Pillar A: High-Impact Behavioral Saving Features (Everyday India)
 
-### 1. 24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker)
+### 1. 24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker) (`IMPLEMENTED ✅`)
 - **Real Problem:** Midnight Amazon/Myntra/Flipkart/Swiggy Instamart impulse buys often feel regrettable by 10 AM the next day.
-- **How It Works:** User says *"I want to buy ₹2,499 sneakers on Myntra"* -> Kanjoos-e-Azam asks *"Want to park this in your 24-Hour Cool-Off Vault?"* Tomorrow at 10 AM, it pings: *"Still want those sneakers? If not, tap to drop ₹2,499 straight into your Goa Jar!"*
-- **Sarvam Angle:** `sarvam-prism` scores impulse regret likelihood; `bulbul:v4-flash` delivers a playful morning check-in.
+- **How It Works:** User parks a tempting item (e.g. *"Puma RS-X Sneakers ₹2,499 on Myntra"*) -> freezes for 24h / 48h or until tomorrow **10:00 AM IST** (with real local push wakeup on mobile via `expo-notifications`). At check-in, user hears a playful morning voice nudge and taps **"Skip — Drop ₹2,499 straight into Goal Jar (+50 XP)"** or **"Still Buy"** to log consciously (`backend/app/engines/cooloff.py`, `MoneyToolsPanel.tsx`, `ToolsScreen.tsx`).
+- **Sarvam Angle:** `sarvam-prism` scores impulse regret likelihood; `sarvam-105b-conversations` + `bulbul` deliver the playful morning check-in in the user's language.
 
 ### 2. "Flatmates / Roommates / Family Shared Ledger" + Splitwise API (`IMPLEMENTED ✅`)
 - **Real Problem:** In India, roommates share rent, maid, electricity, Wi-Fi, water cans, and Blinkit groceries — spreadsheets always break down.

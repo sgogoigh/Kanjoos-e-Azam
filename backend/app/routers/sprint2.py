@@ -28,12 +28,19 @@ from app.database import SessionLocal, get_db
 from app.engines.budget import compute_daily_budget
 from app.engines.chillar import compute_chillar_roundup, evaluate_sale_shield
 from app.engines.coach import build_user_financial_context
+from app.engines.cooloff import (
+    compute_unlock_time,
+    evaluate_impulse_regret_risk,
+    generate_checkin_voice_nudge,
+    serialize_cooloff_item,
+)
 from app.engines.i18n_ui import get_localized_ui_strings
 from app.engines.parser import parse_expenses_with_sarvam
 from app.engines.splitwise import compute_minimal_settlements, sync_splitwise_to_user_budget
 from app.engines.statement_audit import audit_bank_csv_with_purposes, generate_and_email_statement
 from app.engines.subscriptions import analyze_subscriptions
 from app.models import (
+    CoolOffItem,
     Expense,
     GoalJar,
     GroupExpense,
@@ -55,6 +62,198 @@ router = APIRouter(prefix="/api", tags=["sprint2"])
 @router.get("/sarvam/ui-strings/{language_code}")
 async def ui_strings(language_code: str, use_sarvam: bool = Query(default=True)):
     return await get_localized_ui_strings(language_code, use_sarvam=use_sarvam)
+
+
+# ── Feature 1: 24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker) ──
+
+class CoolOffCreateIn(BaseModel):
+    item_name: str = Field(..., min_length=1, max_length=180)
+    merchant: str = Field(default="Online Store", max_length=120)
+    amount: float = Field(..., gt=0)
+    category: str = Field(default="shopping", max_length=48)
+    reason: str = Field(default="", max_length=300)
+    cooloff_hours: int = Field(default=24, ge=1, le=168)
+    next_10am_ist: bool = False
+    use_sarvam: bool = True
+
+
+class CoolOffResolveIn(BaseModel):
+    decision: str = Field(..., pattern="^(resisted|bought)$")
+    goal_jar_id: str | None = None
+
+
+def _cooloff_dashboard_payload(db: Session, user: User) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    rows = (
+        db.query(CoolOffItem)
+        .filter(CoolOffItem.user_id == user.id)
+        .order_by(CoolOffItem.parked_at.desc())
+        .all()
+    )
+    serialized = [serialize_cooloff_item(r, now) for r in rows]
+    # Order: Ready for 10 AM check-in first, then actively cooling, then history
+    order_rank = {"ready_check_in": 0, "cooling": 1, "resisted": 2, "bought": 3}
+    serialized.sort(key=lambda x: order_rank.get(x["display_status"], 9))
+
+    active_parked_inr = round(sum(x["amount"] for x in serialized if x["status"] == "cooling"), 2)
+    total_resisted_inr = round(sum(x["amount"] for x in serialized if x["status"] == "resisted"), 2)
+    ready_count = sum(1 for x in serialized if x["is_ready_for_checkin"])
+    resisted_count = sum(1 for x in serialized if x["status"] == "resisted")
+    return {
+        "items": serialized,
+        "active_parked_inr": active_parked_inr,
+        "total_resisted_inr": total_resisted_inr,
+        "ready_count": ready_count,
+        "resisted_count": resisted_count,
+    }
+
+
+@router.get("/cooloff")
+def list_cooloff_items(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _cooloff_dashboard_payload(db, user)
+
+
+@router.post("/cooloff")
+async def park_cooloff_item(
+    body: CoolOffCreateIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    risk = await evaluate_impulse_regret_risk(
+        item_name=body.item_name,
+        merchant=body.merchant,
+        amount=body.amount,
+        reason=body.reason,
+        category=body.category,
+        now_utc=now,
+        use_sarvam=body.use_sarvam,
+    )
+    unlock_at = compute_unlock_time(now, cooloff_hours=body.cooloff_hours, next_10am_ist=body.next_10am_ist)
+    item = CoolOffItem(
+        user_id=user.id,
+        item_name=body.item_name.strip(),
+        merchant=body.merchant.strip() or "Online Store",
+        amount=round(body.amount, 2),
+        category=body.category,
+        reason=body.reason.strip(),
+        impulse_regret_score=risk["regret_score"],
+        regret_risk_label=risk["risk_label"],
+        prism_model=risk["model"],
+        cooloff_hours=body.cooloff_hours,
+        status="cooling",
+        parked_at=now,
+        unlock_at=unlock_at,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {
+        "item": serialize_cooloff_item(item, now),
+        "risk_analysis": risk,
+        "summary": _cooloff_dashboard_payload(db, user),
+    }
+
+
+@router.post("/cooloff/{item_id}/checkin-voice")
+async def cooloff_checkin_voice(
+    item_id: str,
+    include_audio: bool = Query(default=True),
+    use_sarvam: bool = Query(default=True),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(CoolOffItem).filter(CoolOffItem.id == item_id, CoolOffItem.user_id == user.id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Cool-Off item not found")
+    jar = db.query(GoalJar).filter(GoalJar.user_id == user.id).first()
+    jar_title = jar.title if jar else "Goal Jar"
+    return await generate_checkin_voice_nudge(
+        item, user, top_jar_title=jar_title, include_audio=include_audio, use_sarvam=use_sarvam
+    )
+
+
+@router.post("/cooloff/{item_id}/resolve")
+def resolve_cooloff_item(
+    item_id: str,
+    body: CoolOffResolveIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.query(CoolOffItem).filter(CoolOffItem.id == item_id, CoolOffItem.user_id == user.id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Cool-Off item not found")
+    if item.status != "cooling":
+        raise HTTPException(status_code=400, detail=f"Cool-Off item already resolved as '{item.status}'")
+
+    now = datetime.now(timezone.utc)
+    item.status = body.decision
+    item.resolved_at = now
+    jar_payload = None
+    logged_expense_id = None
+
+    if body.decision == "resisted":
+        jar = (
+            db.query(GoalJar).filter(GoalJar.id == body.goal_jar_id, GoalJar.user_id == user.id).first()
+            if body.goal_jar_id
+            else db.query(GoalJar).filter(GoalJar.user_id == user.id).first()
+        )
+        if not jar:
+            jar = GoalJar(user_id=user.id, title="Impulse Savings Jar", target_amount=max(5000.0, item.amount * 2))
+            db.add(jar)
+            db.flush()
+        jar.current_saved = round(float(jar.current_saved or 0) + item.amount, 2)
+        item.saved_to_jar_id = jar.id
+        user.total_claimed_savings = round(float(user.total_claimed_savings or 0) + item.amount, 2)
+        user.kanjoos_xp = int(user.kanjoos_xp or 0) + 50
+        jar_payload = {
+            "id": jar.id,
+            "title": jar.title,
+            "current_saved": jar.current_saved,
+            "target_amount": jar.target_amount,
+            "progress_pct": round(min(100.0, (jar.current_saved / max(1.0, jar.target_amount)) * 100.0), 1),
+        }
+        message = f"🎉 Willpower win! Dropped ₹{int(item.amount):,} straight into {jar.title} (+50 Kanjoos XP)!"
+    else:
+        exp = Expense(
+            user_id=user.id,
+            merchant=item.merchant,
+            description=f"{item.item_name} (Consciously bought after {item.cooloff_hours}h Cool-Off Vault)",
+            amount=item.amount,
+            user_share_amount=item.amount,
+            category=item.category or "shopping",
+            intent_tier="want",
+            impulse_score=round(item.impulse_regret_score * 0.5, 4),
+            source_modality="manual",
+            triage_status="worth_it",
+        )
+        db.add(exp)
+        db.flush()
+        logged_expense_id = exp.id
+        message = f"🛒 Logged ₹{int(item.amount):,} for {item.item_name} cleanly — no guilt since you thought it over!"
+
+    db.commit()
+    db.refresh(item)
+    return {
+        "item": serialize_cooloff_item(item, now),
+        "decision": body.decision,
+        "goal_jar": jar_payload,
+        "logged_expense_id": logged_expense_id,
+        "kanjoos_xp": user.kanjoos_xp,
+        "total_claimed_savings": user.total_claimed_savings,
+        "message": message,
+        "summary": _cooloff_dashboard_payload(db, user),
+    }
+
+
+@router.delete("/cooloff/{item_id}")
+def delete_cooloff_item(item_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.query(CoolOffItem).filter(CoolOffItem.id == item_id, CoolOffItem.user_id == user.id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Cool-Off item not found")
+    db.delete(item)
+    db.commit()
+    return {"deleted": True}
 
 
 # ── Feature 2: Splitwise + Flatmates Shared Ledger ───────────────────────────
