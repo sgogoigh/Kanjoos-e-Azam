@@ -14,22 +14,40 @@ import {
   Train,
   Utensils,
   Volume2,
+  Wrench,
   X,
 } from "lucide-react";
 import AuthOnboardingModal from "@/components/AuthOnboardingModal";
 import BucketsAndTriage from "@/components/BucketsAndTriage";
 import CaptureBar from "@/components/CaptureBar";
 import FoodMCPPanel from "@/components/FoodMCPPanel";
+import MoneyToolsPanel from "@/components/MoneyToolsPanel";
 import TransitAnalyzerPanel from "@/components/TransitAnalyzerPanel";
 import VoiceCoachPanel from "@/components/VoiceCoachPanel";
 import { api, API_BASE, getStoredToken, setStoredToken } from "@/lib/api";
+import { I18nProvider, useI18n } from "@/lib/i18n";
 import { CATEGORY_LABELS, formatINR, playBase64Audio, playStreamingTTS, registerServiceWorker } from "@/lib/platform";
 import type { DashboardSummary, Expense, Nudge, UserProfile } from "@/types/api";
 
-type TabId = "home" | "buckets" | "food" | "commute" | "coach";
+type TabId = "home" | "buckets" | "food" | "commute" | "coach" | "toolkit";
 
 export default function KanjoosApp() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  return (
+    <I18nProvider languageCode={user?.preferred_language || "en-IN"}>
+      <KanjoosWorkspace user={user} setUser={setUser} />
+    </I18nProvider>
+  );
+}
+
+function KanjoosWorkspace({
+  user,
+  setUser,
+}: {
+  user: UserProfile | null;
+  setUser: (u: UserProfile | null) => void;
+}) {
+  const { t, loading: i18nLoading } = useI18n();
   const [googleConfigured, setGoogleConfigured] = useState(false);
   const [booting, setBooting] = useState(true);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -148,11 +166,12 @@ export default function KanjoosApp() {
     budget?.status === "over" ? "#E11D48" : budget?.status === "caution" ? "#F59E0B" : "#10B981";
 
   const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof Home }> = [
-    { id: "home", label: "Dashboard", icon: Home },
-    { id: "buckets", label: "Buckets & Split", icon: Layers },
-    { id: "food", label: "Food MCP", icon: Utensils },
-    { id: "commute", label: "Metro vs Auto", icon: Train },
-    { id: "coach", label: "Voice Coach", icon: MessageCircle },
+    { id: "home", label: t("nav_home"), icon: Home },
+    { id: "buckets", label: t("nav_buckets"), icon: Layers },
+    { id: "food", label: t("nav_food"), icon: Utensils },
+    { id: "commute", label: t("nav_commute"), icon: Train },
+    { id: "coach", label: t("nav_coach"), icon: MessageCircle },
+    { id: "toolkit", label: t("nav_toolkit"), icon: Wrench },
   ];
 
   return (
@@ -165,8 +184,10 @@ export default function KanjoosApp() {
               ₹
             </div>
             <div>
-              <h1 className="font-extrabold text-base text-[#122620] leading-tight">Kanjoos-e-Azam</h1>
-              <p className="text-[11px] text-[#6B655E] font-semibold">100% Sarvam AI Buddy</p>
+              <h1 className="font-extrabold text-base text-[#122620] leading-tight">{t("app_name")}</h1>
+              <p className="text-[11px] text-[#6B655E] font-semibold">
+                {i18nLoading ? "Translating UI..." : t("tagline")}
+              </p>
             </div>
           </div>
 
@@ -212,13 +233,13 @@ export default function KanjoosApp() {
             onClick={() => setShowSettingsModal(true)}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#6B655E] hover:bg-[#FAF7F2] cursor-pointer"
           >
-            <Settings className="w-4 h-4" /> Language · City · Transit
+            <Settings className="w-4 h-4" /> {t("btn_preferences")}
           </button>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
           >
-            <LogOut className="w-4 h-4" /> Sign Out
+            <LogOut className="w-4 h-4" /> {t("btn_sign_out")}
           </button>
         </div>
       </aside>
@@ -229,7 +250,7 @@ export default function KanjoosApp() {
         <header className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg sm:text-xl font-extrabold text-[#122620]">
-              Namaste, {user.name.split(" ")[0]} 👋
+              {t("greeting_namaste")}, {user.name.split(" ")[0]} 👋
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-[#6B655E] font-semibold">
               <span className="inline-flex items-center gap-1 bg-white border border-[#EAE2D6] px-2 py-0.5 rounded-full">
@@ -248,12 +269,12 @@ export default function KanjoosApp() {
             <button
               onClick={() => setShowSettingsModal(true)}
               className="lg:hidden p-2 rounded-xl bg-white border border-[#EAE2D6] text-[#122620] cursor-pointer"
-              title="Preferences"
+              title={t("btn_preferences")}
             >
               <Settings className="w-4 h-4" />
             </button>
             <div className="rounded-2xl bg-white border border-[#EAE2D6] px-3 py-1.5 text-right">
-              <p className="text-[10px] font-bold uppercase text-[#6B655E]">Real Saved</p>
+              <p className="text-[10px] font-bold uppercase text-[#6B655E]">{t("real_saved")}</p>
               <p className="text-sm font-extrabold text-[#0F766E] tabular-nums">
                 {formatINR(dashboard?.total_claimed_savings || 0)}
               </p>
@@ -289,10 +310,10 @@ export default function KanjoosApp() {
               <div className="md:col-span-2 space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
-                    Daily Safe-to-Spend Gauge
+                    {t("daily_safe_to_spend")}
                   </span>
                   <span className="text-[11px] bg-white/10 px-2 py-0.5 rounded-full font-semibold">
-                    {budget.days_remaining_inclusive} days left this month
+                    {budget.days_remaining_inclusive} {t("days_left")}
                   </span>
                 </div>
                 <div className="flex items-baseline gap-3">
@@ -300,7 +321,7 @@ export default function KanjoosApp() {
                     {formatINR(budget.left_today)}
                   </span>
                   <span className="text-sm text-emerald-100/75 font-semibold">
-                    left of {formatINR(budget.daily_limit)} today
+                    {t("left_today")} ({formatINR(budget.daily_limit)})
                   </span>
                 </div>
                 <div className="h-3 rounded-full bg-white/15 overflow-hidden">
@@ -310,21 +331,21 @@ export default function KanjoosApp() {
                   />
                 </div>
                 <div className="flex flex-wrap gap-4 text-xs text-emerald-100/80 pt-1">
-                  <span>Spent today: <strong className="text-white tabular-nums">{formatINR(budget.spent_today)}</strong></span>
-                  <span>Tomorrow&rsquo;s limit: <strong className="text-white tabular-nums">{formatINR(budget.projected_tomorrow_limit)}</strong></span>
-                  <span>Udhaar owed to you: <strong className="text-amber-300 tabular-nums">{formatINR(dashboard?.pending_udhaar_total || 0)}</strong></span>
+                  <span>{t("spent_today")}: <strong className="text-white tabular-nums">{formatINR(budget.spent_today)}</strong></span>
+                  <span>{t("tomorrow_limit")}: <strong className="text-white tabular-nums">{formatINR(budget.projected_tomorrow_limit)}</strong></span>
+                  <span>{t("udhaar_owed")}: <strong className="text-amber-300 tabular-nums">{formatINR(dashboard?.pending_udhaar_total || 0)}</strong></span>
                 </div>
               </div>
 
               {/* Convenience Tax + Impulse Alert Mini-Panel */}
               <div className="rounded-2xl bg-white/10 p-4 space-y-2.5">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-violet-200 font-bold">Hidden Convenience Tax</p>
+                  <p className="text-[11px] uppercase tracking-wider text-violet-200 font-bold">{t("convenience_tax")}</p>
                   <p className="text-2xl font-extrabold tabular-nums text-amber-300">{formatINR(budget.convenience_tax_month)}</p>
-                  <p className="text-[11px] text-emerald-100/75">Delivery, platform, packaging & surge fees this month</p>
+                  <p className="text-[11px] text-emerald-100/75">{t("convenience_tax_sub")}</p>
                 </div>
                 <div className="pt-2 border-t border-white/10 flex justify-between text-xs">
-                  <span className="text-rose-200">Impulse / Junk</span>
+                  <span className="text-rose-200">{t("impulse_spend")}</span>
                   <span className="font-extrabold tabular-nums">{formatINR(budget.impulse_spend_month)}</span>
                 </div>
               </div>
@@ -335,7 +356,7 @@ export default function KanjoosApp() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-[#122620] flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-[#EA580C]" /> Active Kanjoos Nudges & Smart Swaps
+                    <Sparkles className="w-4 h-4 text-[#EA580C]" /> {t("active_nudges")}
                   </h3>
                 </div>
                 <div className="grid md:grid-cols-2 gap-3">
@@ -352,7 +373,7 @@ export default function KanjoosApp() {
                           onClick={() => playNudgeVoice(n)}
                           className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#122620] text-white px-2.5 py-1.5 text-[11px] font-bold cursor-pointer"
                         >
-                          <Volume2 className="w-3.5 h-3.5" /> {playingNudgeId === n.id ? "..." : "Speak"}
+                          <Volume2 className="w-3.5 h-3.5" /> {playingNudgeId === n.id ? "..." : t("btn_speak")}
                         </button>
                       </div>
                       <p className="text-xs text-[#6B655E] leading-relaxed">{n.message_localized || n.message}</p>
@@ -362,7 +383,7 @@ export default function KanjoosApp() {
                             onClick={() => handleClaimNudge(n)}
                             className="rounded-xl bg-[#0F766E] hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
                           >
-                            I Swapped It — Claim {formatINR(n.potential_savings_inr)}
+                            {t("btn_claim_savings")} ({formatINR(n.potential_savings_inr)})
                           </button>
                         )}
                         {n.nudge_type === "quick_comm_impulse" && (
@@ -370,14 +391,14 @@ export default function KanjoosApp() {
                             onClick={() => setTab("buckets")}
                             className="rounded-xl bg-[#FAF7F2] border border-[#EAE2D6] px-3 py-1.5 text-xs font-bold cursor-pointer"
                           >
-                            Split Essentials vs Junk
+                            {t("btn_split_bill")}
                           </button>
                         )}
                         <button
                           onClick={() => handleDismissNudge(n.id)}
                           className="rounded-xl text-xs font-semibold text-[#6B655E] px-2 py-1.5 hover:text-[#1C1917] cursor-pointer"
                         >
-                          Worth It
+                          {t("btn_worth_it")}
                         </button>
                       </div>
                     </div>
@@ -391,7 +412,7 @@ export default function KanjoosApp() {
               <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
                 <div className="flex items-center gap-2">
                   <PiggyBank className="w-5 h-5 text-[#0F766E]" />
-                  <h3 className="text-sm font-extrabold">Savings Goal Jars</h3>
+                  <h3 className="text-sm font-extrabold">{t("goal_jars")}</h3>
                 </div>
                 <div className="space-y-3">
                   {dashboard?.goal_jars.map((jar) => (
@@ -411,7 +432,7 @@ export default function KanjoosApp() {
               </div>
 
               <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
-                <h3 className="text-sm font-extrabold">This Month&rsquo;s Spend Breakdown</h3>
+                <h3 className="text-sm font-extrabold">{t("spend_breakdown")}</h3>
                 <div className="space-y-2">
                   {Object.entries(budget.category_breakdown)
                     .slice(0, 6)
@@ -448,6 +469,9 @@ export default function KanjoosApp() {
 
         {/* TAB 5: MULTILINGUAL VOICE COACH */}
         {tab === "coach" && <VoiceCoachPanel user={user} />}
+
+        {/* TAB 6: SPRINT 2 MONEY TOOLS (F2-F8) */}
+        {tab === "toolkit" && <MoneyToolsPanel user={user} onRefreshWorkspace={loadWorkspace} />}
       </main>
 
       {/* Mobile Sticky Bottom App Navigation (PWA + Capacitor Native Feel) */}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Layers, Scissors, ShoppingBasket, ThumbsDown, ThumbsUp, Trash2, Users } from "lucide-react";
 import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { CATEGORY_LABELS, formatINR } from "@/lib/platform";
 import type { Expense, LineItem, UdhaarEntry } from "@/types/api";
 
@@ -19,6 +20,7 @@ const TIER_STYLES: Record<string, string> = {
 };
 
 export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
+  const { t } = useI18n();
   const [filterTier, setFilterTier] = useState<string>("all");
   const [splittingExpense, setSplittingExpense] = useState<Expense | null>(null);
   const [draftItems, setDraftItems] = useState<LineItem[]>([]);
@@ -94,7 +96,7 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
         <div className="rounded-3xl bg-[#122620] text-white p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">Nightly Hisab-Kitab Triage</p>
+              <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">{t("nightly_triage")}</p>
               <h3 className="text-base font-extrabold">Was today&rsquo;s spend worth it? ({pendingTriage.length} left)</h3>
             </div>
             <span className="text-xs bg-white/10 px-2.5 py-1 rounded-full font-semibold">+10 XP / review</span>
@@ -127,19 +129,19 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
                     onClick={() => handleTriage(top.id, "regret")}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-bold cursor-pointer"
                   >
-                    <ThumbsDown className="w-3.5 h-3.5" /> Impulse / Regret
+                    <ThumbsDown className="w-3.5 h-3.5" /> {t("btn_impulse_regret")}
                   </button>
                   <button
                     onClick={() => openSplitter(top)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF7F2] hover:bg-amber-50 text-[#1C1917] border border-[#EAE2D6] px-3 py-2 text-xs font-bold cursor-pointer"
                   >
-                    <Scissors className="w-3.5 h-3.5" /> Split
+                    <Scissors className="w-3.5 h-3.5" /> {t("btn_split_bill")}
                   </button>
                   <button
                     onClick={() => handleTriage(top.id, "worth_it")}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-emerald-800 text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
                   >
-                    <ThumbsUp className="w-3.5 h-3.5" /> Worth It
+                    <ThumbsUp className="w-3.5 h-3.5" /> {t("btn_worth_it")}
                   </button>
                 </div>
               </div>
@@ -153,14 +155,14 @@ export default function BucketsAndTriage({ expenses, onRefresh }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-5 h-5 text-[#0F766E]" />
-            <h3 className="text-base font-extrabold">Segregated Expense Buckets (Shift Anytime)</h3>
+            <h3 className="text-base font-extrabold">{t("segregated_buckets")}</h3>
           </div>
           <div className="flex gap-1.5">
             {[
-              { id: "all", label: "All" },
-              { id: "need", label: "Essential" },
-              { id: "want", label: "Want" },
-              { id: "impulse", label: "Impulse / Junk" },
+              { id: "all", label: t("filter_all") },
+              { id: "need", label: t("filter_need") },
+              { id: "want", label: t("filter_want") },
+              { id: "impulse", label: t("filter_impulse") },
             ].map((tab) => (
               <button
                 key={tab.id}

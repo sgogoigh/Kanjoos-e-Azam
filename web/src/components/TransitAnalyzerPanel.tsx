@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Car, MapPin, Sparkles, Train, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { formatINR, getCurrentCoordinates, playBase64Audio } from "@/lib/platform";
 import type { UserProfile } from "@/types/api";
 
@@ -37,6 +38,7 @@ const CITY_PRESETS: Record<string, Array<{ origin: string; dest: string; autoFar
 };
 
 export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }: Props) {
+  const { t } = useI18n();
   const [city, setCity] = useState(user.city || "Bengaluru");
   const [origin, setOrigin] = useState(CITY_PRESETS[user.city]?.[0]?.origin || "Indiranagar");
   const [destination, setDestination] = useState(CITY_PRESETS[user.city]?.[0]?.dest || "Majestic");
@@ -140,14 +142,14 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Train className="w-5 h-5 text-[#0F766E]" />
-            <h3 className="text-base font-extrabold">Dynamic Commute Trade-Off Analyzer</h3>
+            <h3 className="text-base font-extrabold">{t("transit_title")}</h3>
           </div>
           <button
             onClick={detectCurrentCity}
             disabled={detecting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1.5 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
           >
-            <MapPin className="w-3.5 h-3.5" /> {detecting ? "Locating..." : "Detect Current City (GPS)"}
+            <MapPin className="w-3.5 h-3.5" /> {detecting ? "..." : t("transit_detect_gps")}
           </button>
         </div>
 
@@ -176,7 +178,7 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
 
         {/* User Public Transit Preference Toggle */}
         <div className="rounded-2xl bg-[#FAF7F2] border border-[#EAE2D6] p-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#122620]">Public Transit Preference:</span>
+          <span className="text-xs font-bold text-[#122620]">{t("transit_pref_label")}:</span>
           <div className="flex flex-wrap gap-1.5">
             {(
               [

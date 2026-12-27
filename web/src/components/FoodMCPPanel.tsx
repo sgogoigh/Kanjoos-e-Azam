@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChefHat, ExternalLink, Plug, Search, Sparkles, Star, Volume2 } from "lucide-react";
 import { api, API_BASE } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { formatINR, playBase64Audio, playStreamingTTS } from "@/lib/platform";
 import type { MCPConnectionInfo, UserProfile } from "@/types/api";
 
@@ -14,6 +15,7 @@ interface Props {
 const CRAVINGS = ["Chicken Biryani", "Paneer Butter Masala", "Masala Dosa", "Paneer Tikka Roll", "Momos", "Pav Bhaji", "Cold Coffee"];
 
 export default function FoodMCPPanel({ user, onClaimed }: Props) {
+  const { t } = useI18n();
   const [craving, setCraving] = useState("Chicken Biryani");
   const [minRating, setMinRating] = useState(4.1);
   const [connections, setConnections] = useState<MCPConnectionInfo[]>([]);
@@ -142,7 +144,7 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
 
       {/* Craving Search Box */}
       <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
-        <h3 className="text-base font-extrabold">What are you craving right now?</h3>
+        <h3 className="text-base font-extrabold">{t("food_title")}</h3>
         <div className="flex flex-wrap gap-2">
           <input
             value={craving}
@@ -165,7 +167,7 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
             disabled={loading}
             className="rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white px-5 py-2.5 text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Search className="w-4 h-4" /> {loading ? "Comparing..." : "Find Cheaper Swap"}
+            <Search className="w-4 h-4" /> {loading ? "..." : t("food_find_swap")}
           </button>
         </div>
 

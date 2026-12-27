@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Mic, Send, Square, Sunrise, Volume2 } from "lucide-react";
-import { api } from "@/lib/api";
-import { playBase64Audio } from "@/lib/platform";
+import { useEffect, useRef, useState } from "react";
+import { Mic, PhoneCall, PhoneOff, Send, Square, Sunrise, Volume2 } from "lucide-react";
+import { api, API_BASE, getStoredToken } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { float32ToPcm16, playBase64Audio } from "@/lib/platform";
 import type { UserProfile } from "@/types/api";
 
 interface ChatTurn {
@@ -13,29 +14,189 @@ interface ChatTurn {
   audio?: { audio_base64: string; mime_type: string } | null;
 }
 
-const QUICK_QUESTIONS = [
-  "Iss mahine convenience fees aur impulse pe kitna kharch hua?",
-  "Can I afford a ₹600 movie outing tonight without breaking my daily goal?",
-  "How can I reach my Goa Friends Trip jar faster this month?",
-];
+const REGIONAL_QUICK_QUESTIONS: Record<string, string[]> = {
+  "ta-IN": [
+    "இந்த மாதம் convenience fees மற்றும் impulse செலவு எவ்வளவு?",
+    "இன்று ₹600 சினிமா செல்லலாமா? என் daily budget பாதிக்குமா?",
+    "என் சேமிப்பு இலக்கை விரைவாக அடைய என்ன செய்யலாம்?",
+  ],
+  "bn-IN": [
+    "এই মাসে convenience fees আর impulse খরচ কত হয়েছে?",
+    "আজ ₹600 মুভি দেখলে কি আমার ডেইলি বাজেট ভেঙে যাবে?",
+    "আমার গোল জারে আরও দ্রুত টাকা জমানোর উপায় কী?",
+  ],
+  "kn-IN": [
+    "ಈ ತಿಂಗಳು convenience fees ಮತ್ತು impulse ಖರ್ಚು ಎಷ್ಟು ಆಗಿದೆ?",
+    "ಇಂದು ₹600 ಸಿನಿಮಾಗೆ ಹೋದರೆ ನನ್ನ ದೈನಂದಿನ ಬಜೆಟ್ ಮುರಿಯುತ್ತದೆಯೇ?",
+    "ನನ್ನ ಉಳಿತಾಯ ಗುರಿಯನ್ನು ವೇಗವಾಗಿ ತಲುಪುವುದು ಹೇಗೆ?",
+  ],
+  "te-IN": [
+    "ఈ నెల convenience fees మరియు impulse ఖర్చు ఎంత?",
+    "ఈరోజు ₹600 సినిమాకి వెళ్ళవచ్చా?",
+    "నా సేవింగ్స్ గోల్ త్వరగా చేరుకోవడం ఎలా?",
+  ],
+  "mr-IN": [
+    "या महिन्यात convenience fees आणि impulse खर्च किती झाला?",
+    "आज ₹600 चित्रपट पाहिला तर माझे बजेट बिघडेल का?",
+    "माझे बचत ध्येय लवकर कसे पूर्ण करू?",
+  ],
+  "hi-IN": [
+    "Iss mahine convenience fees aur impulse pe kitna kharch hua?",
+    "Can I afford a ₹600 movie outing tonight without breaking my daily goal?",
+    "How can I reach my Goa Friends Trip jar faster this month?",
+  ],
+  "en-IN": [
+    "How much did I lose to convenience fees and impulse buys this month?",
+    "Can I afford a ₹600 movie outing tonight without breaking my daily goal?",
+    "How can I reach my top Savings Goal Jar faster this month?",
+  ],
+};
 
 export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
+  const { t } = useI18n();
   const [messages, setMessages] = useState<ChatTurn[]>([
     {
       role: "coach",
-      text: `Namaste ${user.name}! Ask me anything about your daily Safe-to-Spend, Blinkit leaks, Goa Jar, or tonight's dinner budget in your preferred language (${user.preferred_language}).`,
+      text: `${t("greeting_namaste")} ${user.name}! Ask me anything about your ${t("daily_safe_to_spend")}, quick-commerce leaks, or tonight's dinner budget in ${user.preferred_language}.`,
     },
   ]);
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Feature 9: Full-Duplex "Call Munim-ji Live" WebSocket state
+  const [callActive, setCallActive] = useState(false);
+  const [callStatus, setCallStatus] = useState<string>("");
+  const [livePartial, setLivePartial] = useState<string>("");
+  const wsRef = useRef<WebSocket | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioQueueRef = useRef<string[]>([]);
+  const playingQueueRef = useRef(false);
+
   const mrRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    return () => {
+      endLiveCall();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function drainAudioQueue() {
+    if (playingQueueRef.current) return;
+    playingQueueRef.current = true;
+    while (audioQueueRef.current.length > 0) {
+      const b64 = audioQueueRef.current.shift();
+      if (b64) {
+        try {
+          await playBase64Audio(b64, "audio/mpeg");
+        } catch {
+          try {
+            await playBase64Audio(b64, "audio/wav");
+          } catch {}
+        }
+      }
+    }
+    playingQueueRef.current = false;
+  }
+
+  function endLiveCall() {
+    try {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "end" }));
+      }
+      wsRef.current?.close();
+    } catch {}
+    wsRef.current = null;
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    audioCtxRef.current?.close().catch(() => {});
+    audioCtxRef.current = null;
+    setCallActive(false);
+    setLivePartial("");
+    setCallStatus("");
+  }
+
+  async function startLiveCall() {
+    if (callActive) {
+      endLiveCall();
+      return;
+    }
+    const token = getStoredToken();
+    if (!token) return;
+    setCallStatus("Connecting full-duplex Sarvam voice call...");
+    try {
+      const wsBase = API_BASE.replace(/^http/, "ws");
+      const wsUrl = `${wsBase}/api/sarvam/ws/call-munimji?token=${encodeURIComponent(token)}&language_code=${encodeURIComponent(user.preferred_language)}`;
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = async () => {
+        setCallActive(true);
+        setCallStatus("Connected — speak naturally in your language!");
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          streamRef.current = stream;
+          const ctx = new AudioContext();
+          audioCtxRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const proc = ctx.createScriptProcessor(4096, 1, 1);
+          proc.onaudioprocess = (ev) => {
+            if (ws.readyState !== WebSocket.OPEN) return;
+            const pcm = float32ToPcm16(ev.inputBuffer.getChannelData(0), ctx.sampleRate, 16000);
+            ws.send(pcm.buffer);
+          };
+          src.connect(proc);
+          proc.connect(ctx.destination);
+        } catch (micErr) {
+          setCallStatus(`Mic unavailable (${(micErr as Error).message}) — you can still type turns on the live call!`);
+        }
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.event === "user.partial") {
+            setLivePartial(msg.text || "");
+          } else if (msg.event === "user.final") {
+            setLivePartial("");
+            setMessages((prev) => [...prev, { role: "user", text: `📞 ${msg.text}` }]);
+          } else if (msg.event === "coach.thinking") {
+            setCallStatus("Munim-ji is checking your budget...");
+          } else if (msg.event === "coach.text") {
+            setCallStatus("Munim-ji speaking live...");
+            setMessages((prev) => [...prev, { role: "coach", text: `📞 ${msg.text}`, model: `Live Call · ${msg.model || "sarvam-105b-conversations"}` }]);
+          } else if (msg.event === "coach.audio" && msg.audio_base64) {
+            audioQueueRef.current.push(msg.audio_base64);
+            drainAudioQueue();
+          } else if (msg.event === "coach.complete") {
+            setCallStatus("Listening — go ahead and speak!");
+          } else if (msg.event === "error") {
+            setCallStatus(`Call error: ${msg.detail}`);
+          }
+        } catch {}
+      };
+
+      ws.onclose = () => {
+        endLiveCall();
+      };
+    } catch (e) {
+      setCallStatus(`Could not start live call: ${(e as Error).message}`);
+      endLiveCall();
+    }
+  }
 
   async function sendText(prompt?: string) {
     const q = (prompt ?? input).trim();
     if (!q || busy) return;
     setInput("");
+    if (callActive && wsRef.current?.readyState === WebSocket.OPEN) {
+      setMessages((prev) => [...prev, { role: "user", text: `📞 ${q}` }]);
+      wsRef.current.send(JSON.stringify({ type: "text_turn", text: q }));
+      return;
+    }
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     setBusy(true);
     try {
@@ -62,7 +223,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     chunksRef.current = [];
     mr.ondataavailable = (ev) => ev.data.size > 0 && chunksRef.current.push(ev.data);
     mr.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((tr) => tr.stop());
       const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
       setBusy(true);
       try {
@@ -90,7 +251,10 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     setBusy(true);
     try {
       const res = await api.morningBriefing(true);
-      setMessages((prev) => [...prev, { role: "coach", text: `🌅 ${res.reply}`, model: "sarvam-105b-conversations + bulbul", audio: res.audio }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "coach", text: `🌅 ${res.reply}`, model: "sarvam-105b-conversations + bulbul", audio: res.audio },
+      ]);
       if (res.audio?.audio_base64) {
         playBase64Audio(res.audio.audio_base64, res.audio.mime_type).catch(() => {});
       }
@@ -99,23 +263,45 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     }
   }
 
+  const quickQuestions = REGIONAL_QUICK_QUESTIONS[user.preferred_language] || REGIONAL_QUICK_QUESTIONS["en-IN"];
+
   return (
-    <div className="rounded-3xl bg-white border border-[#EAE2D6] overflow-hidden flex flex-col min-h-[520px]">
+    <div className="rounded-3xl bg-white border border-[#EAE2D6] overflow-hidden flex flex-col min-h-[540px]">
       <div className="bg-[#122620] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-extrabold">Munim-ji / Kanjoos Multilingual Voice Coach</h3>
+          <h3 className="text-base font-extrabold">{t("coach_title")}</h3>
           <p className="text-xs text-emerald-100/80">
-            Powered by Sarvam Saaras V4 + Sarvam-105B-Conversations + Bulbul TTS ({user.preferred_language} · {user.persona})
+            Sarvam Saaras V4 + Sarvam-105B-Conversations + Bulbul Streaming ({user.preferred_language} · {user.persona})
           </p>
         </div>
-        <button
-          onClick={playMorningBriefing}
-          disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#122620] px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-        >
-          <Sunrise className="w-4 h-4" /> 15s Morning Briefing
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={startLiveCall}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
+              callActive
+                ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
+                : "bg-emerald-500 hover:bg-emerald-600 text-[#122620]"
+            }`}
+          >
+            {callActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
+            {callActive ? "End Live Call" : t("coach_live_call")}
+          </button>
+          <button
+            onClick={playMorningBriefing}
+            disabled={busy}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#122620] px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+          >
+            <Sunrise className="w-4 h-4" /> {t("coach_briefing")}
+          </button>
+        </div>
       </div>
+
+      {callStatus && (
+        <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-2 text-xs font-bold text-emerald-900 flex items-center justify-between">
+          <span>📞 {callStatus}</span>
+          {livePartial && <span className="italic text-emerald-700">&ldquo;{livePartial}&rdquo;</span>}
+        </div>
+      )}
 
       <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-[#FAF7F2]">
         {messages.map((m, idx) => (
@@ -134,7 +320,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
                       onClick={() => playBase64Audio(m.audio!.audio_base64, m.audio!.mime_type)}
                       className="inline-flex items-center gap-1 font-bold text-[#0F766E] cursor-pointer"
                     >
-                      <Volume2 className="w-3.5 h-3.5" /> Replay Voice
+                      <Volume2 className="w-3.5 h-3.5" /> {t("btn_speak")}
                     </button>
                   )}
                 </div>
@@ -147,11 +333,11 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
 
       <div className="p-4 border-t border-[#EAE2D6] bg-white space-y-2.5">
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_QUESTIONS.map((q) => (
+          {quickQuestions.map((q) => (
             <button
               key={q}
               onClick={() => sendText(q)}
-              className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-orange-50 border border-[#EAE2D6] font-semibold cursor-pointer"
+              className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-orange-50 border border-[#EAE2D6] font-semibold cursor-pointer text-left"
             >
               {q}
             </button>
@@ -170,7 +356,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendText()}
-            placeholder="Ask Munim-ji in Hindi, Tamil, Telugu, Bengali, Kannada, or Hinglish..."
+            placeholder={t("capture_voice_hint")}
             className="flex-1 rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-4 py-2.5 text-sm"
           />
           <button
@@ -178,7 +364,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
             disabled={busy || !input.trim()}
             className="h-11 px-4 rounded-2xl bg-[#122620] text-white text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
-            <Send className="w-4 h-4" /> Ask
+            <Send className="w-4 h-4" /> {t("btn_log")}
           </button>
         </div>
       </div>

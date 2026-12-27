@@ -225,4 +225,119 @@ export const api = {
     apiFetch<{ reply: string; audio?: { audio_base64: string; mime_type: string } | null }>(
       `/api/coach/briefing?include_audio=${include_audio}`
     ),
+
+  // Sprint 2: Full 22-Language UI Localization
+  uiStrings: (languageCode: string) =>
+    apiFetch<{ language_code: string; strings: Record<string, string>; cached: boolean; model: string }>(
+      `/api/sarvam/ui-strings/${encodeURIComponent(languageCode)}`
+    ),
+
+  // Feature 2: Splitwise & Flatmates Settlement
+  listSplitwiseGroups: () =>
+    apiFetch<{
+      splitwise_mode: "live" | "sandbox";
+      splitwise_key_configured: boolean;
+      groups: Array<Record<string, unknown>>;
+    }>("/api/splitwise/groups"),
+  createSplitwiseGroup: (name: string, members: Array<{ name: string; upi_id?: string; is_self?: boolean }>) =>
+    apiFetch<Record<string, unknown>>("/api/splitwise/groups", {
+      method: "POST",
+      body: JSON.stringify({ name, members }),
+    }),
+  addGroupExpense: (
+    groupId: string,
+    payload: {
+      description: string;
+      amount: number;
+      paid_by_member: string;
+      split_between: string[];
+      sync_my_share_to_budget?: boolean;
+    }
+  ) =>
+    apiFetch<Record<string, unknown>>(`/api/splitwise/groups/${groupId}/expenses`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateSplitwiseConfig: (mode: "live" | "sandbox", api_key?: string) =>
+    apiFetch<{ splitwise_mode: string; splitwise_key_configured: boolean }>("/api/splitwise/config", {
+      method: "PATCH",
+      body: JSON.stringify({ mode, api_key }),
+    }),
+  syncSplitwise: (forceMode: "auto" | "live" | "sandbox" = "auto") =>
+    apiFetch<Record<string, unknown>>(`/api/splitwise/sync?force_mode=${forceMode}`, { method: "POST" }),
+
+  // Feature 3: Subscription Assassin
+  auditSubscriptions: () => apiFetch<Record<string, unknown>>("/api/subscriptions/audit"),
+  addSubscription: (payload: {
+    name: string;
+    amount: number;
+    category: string;
+    billing_day: number;
+    billing_cycle?: string;
+    logged_uses_this_month?: number;
+    fee_savings_this_month?: number;
+  }) => apiFetch<Record<string, unknown>>("/api/subscriptions", { method: "POST", body: JSON.stringify(payload) }),
+  updateSubscriptionStatus: (subId: string, status: "active" | "paused" | "cancelled") =>
+    apiFetch<Record<string, unknown>>(`/api/subscriptions/${subId}/status?status=${status}`, { method: "PATCH" }),
+  logSubscriptionUse: (subId: string, feeSavedInr = 0) =>
+    apiFetch<Record<string, unknown>>(`/api/subscriptions/${subId}/log-use?fee_saved_inr=${feeSavedInr}`, {
+      method: "POST",
+    }),
+
+  // Feature 4: Purpose-Annotated Statement Emailer & Bank CSV Audit
+  emailStatement: (recipient_email?: string, include_audio_roast = true) =>
+    apiFetch<Record<string, unknown>>("/api/statements/email-report", {
+      method: "POST",
+      body: JSON.stringify({ recipient_email: recipient_email || null, include_audio_roast, use_sarvam: true }),
+    }),
+  auditBankCsv: (csv_text: string) =>
+    apiFetch<Record<string, unknown>>("/api/statements/audit-csv", {
+      method: "POST",
+      body: JSON.stringify({ csv_text }),
+    }),
+
+  // Feature 5: Chillar Auto-Sweep & Sale Shield
+  getChillarStatus: () => apiFetch<Record<string, unknown>>("/api/chillar/status"),
+  updateChillarSettings: (payload: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>("/api/chillar/settings", { method: "PATCH", body: JSON.stringify(payload) }),
+  logSaleSpend: (merchant: string, amount: number, description = "") =>
+    apiFetch<Record<string, unknown>>("/api/chillar/sale-spend", {
+      method: "POST",
+      body: JSON.stringify({ merchant, amount, description }),
+    }),
+
+  // Feature 6: Consent-Based Voice Cloning
+  voiceCloneStatus: () => apiFetch<Record<string, unknown>>("/api/voice-clone/status"),
+  createVoiceClone: (file: Blob, name: string, consentConfirmed: boolean, gender: string, languageCode?: string) => {
+    const fd = new FormData();
+    fd.append("file", file, "voice-sample.wav");
+    fd.append("name", name);
+    fd.append("consent_confirmed", String(consentConfirmed));
+    fd.append("gender", gender);
+    if (languageCode) fd.append("language_code", languageCode);
+    return apiFetch<Record<string, unknown>>("/api/voice-clone/create", { method: "POST", body: fd });
+  },
+  speakClonedVoice: (text: string, language_code?: string) =>
+    apiFetch<{ audio_base64: string; mime_type: string; voice_id: string }>("/api/voice-clone/speak", {
+      method: "POST",
+      body: JSON.stringify({ text, language_code }),
+    }),
+  deleteVoiceClone: () => apiFetch<{ cleared: boolean }>("/api/voice-clone", { method: "DELETE" }),
+
+  // Feature 7: Bilingual Receipt Warranty & Tax Vault
+  listVaultDocs: () => apiFetch<{ documents: Array<Record<string, unknown>> }>("/api/vault"),
+  createVaultDoc: (payload: Record<string, unknown>) =>
+    apiFetch<Record<string, unknown>>("/api/vault", { method: "POST", body: JSON.stringify(payload) }),
+  translateVaultDoc: (docId: string, target_language_code: string) =>
+    apiFetch<{ document: Record<string, unknown>; model_used: string }>(`/api/vault/${docId}/translate`, {
+      method: "POST",
+      body: JSON.stringify({ target_language_code, use_sarvam: true }),
+    }),
+
+  // Feature 8: WhatsApp & Telegram Bot Simulator
+  simulateBot: (channel: "whatsapp" | "telegram", message: string) =>
+    apiFetch<Record<string, unknown>>("/api/bot/simulate", {
+      method: "POST",
+      body: JSON.stringify({ channel, message, use_sarvam: true }),
+    }),
 };

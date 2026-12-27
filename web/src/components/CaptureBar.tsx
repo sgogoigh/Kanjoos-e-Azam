@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera, FileText, Mic, Radio, Send, Square, Sparkles } from "lucide-react";
 import { api, API_BASE } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { float32ToPcm16, formatINR } from "@/lib/platform";
 import type { UserProfile } from "@/types/api";
 
@@ -63,6 +64,7 @@ const REGIONAL_SAMPLES: Record<string, string[]> = {
 };
 
 export default function CaptureBar({ user, onExpenseAdded }: Props) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"quick" | "sms">("quick");
   const [liveDictateMode, setLiveDictateMode] = useState(true);
   const [text, setText] = useState("");
@@ -253,7 +255,7 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-[#EA580C]" />
-          <span className="text-sm font-extrabold text-[#122620]">Zero-Friction Multi-Modal Capture</span>
+          <span className="text-sm font-extrabold text-[#122620]">{t("capture_title")}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -284,14 +286,14 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
               mode === "sms" ? "bg-[#122620] text-white" : "bg-[#FAF7F2] text-[#6B655E]"
             }`}
           >
-            <FileText className="w-3 h-3" /> Bank SMS Paste
+            <FileText className="w-3 h-3" /> {t("btn_sms_paste")}
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer flex items-center gap-1"
           >
-            <Camera className="w-3 h-3" /> Scan Bill
+            <Camera className="w-3 h-3" /> {t("btn_scan_bill")}
           </button>
           <input
             ref={fileInputRef}
@@ -333,7 +335,7 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleTextSubmit()}
-            placeholder='Speak or type: "Chai 20, Indiranagar se Majestic auto 180, Blinkit 240 chips aur doodh"'
+            placeholder={t("capture_voice_hint")}
             className="flex-1 rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-3.5 py-3 text-sm focus:outline-none focus:border-[#0F766E]"
           />
         )}
@@ -344,7 +346,7 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
           onClick={() => handleTextSubmit()}
           className="shrink-0 h-12 px-4 rounded-2xl bg-[#122620] hover:bg-[#1b3a31] text-white text-sm font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
         >
-          <Send className="w-4 h-4" /> Log
+          <Send className="w-4 h-4" /> {t("btn_log")}
         </button>
       </div>
 
