@@ -6,6 +6,17 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
+### Added — Next.js 15 Website + Installable PWA + Capacitor Mobile Frontend
+- **Dual-Platform Web + Mobile App Architecture (`web/`):**
+  - Mobile-first Next.js 15 (TypeScript, Tailwind CSS v4) PWA with `public/manifest.json`, offline shell `public/sw.js`, and pre-configured `capacitor.config.ts` (`@capacitor/core`, `@capacitor/cli`) for Android/iOS native builds.
+  - **Auth & 4-Step Multilingual Onboarding (`AuthOnboardingModal.tsx`, `app/auth/callback/page.tsx`):** Live Google Sign-In OAuth button + 1-click Instant Demo Sign-In, 22 Indian languages + English selector, Code-Mix toggle, 3 coach personas with live Sarvam `bulbul` voice previews, live Daily Safe-to-Spend calculator, dynamic GPS city detection, and **Prefer Metro / Public Transit** controls.
+  - **Multi-Modal Capture (`CaptureBar.tsx`):** Live microphone recording (`saaras:v4` -> `sarvam-105b` -> `sarvam-prism`), Hinglish multi-expense text bar, Receipt/UPI bill upload (`sarvam-vision`), and privacy-redacted Bank SMS batch paste.
+  - **Segregation, Mixed-Bill Splitting & Nightly Triage (`BucketsAndTriage.tsx`):** 1-tap `Need` / `Want` / `Impulse` shifting, interactive line-item bill splitter modal, nightly *Hisab-Kitab* triage deck, Dost Udhaar ledger with 1-tap settle, and Weekly Bulk Grocery list.
+  - **Food & Craving Optimizer (`FoodMCPPanel.tsx`):** Live Zomato/Swiggy/Instamart MCP vs. Sandbox toggle + OAuth connect UI, true landed-cost breakdown, 15-min easy home recipe with **Cook With Me** Sarvam `bulbul` voice playback, and *Claim Savings* to Goal Jars.
+  - **Dynamic Commute Trade-Off Analyzer (`TransitAnalyzerPanel.tsx`):** Dynamic GPS/manual city detection (Bengaluru, Delhi NCR, Mumbai, Hyderabad + non-metro Pune/Jaipur), live Public Transit Preference switcher, Dijkstra Metro line/interchange visualizer, Sarvam voice verdict, and repeat expensive route leaks.
+  - **Multilingual Voice Coach (`VoiceCoachPanel.tsx`):** Push-to-talk + text Munim-ji coach with 15-second Morning Audio Briefing.
+- **Verification:** `tsc --noEmit` (0 errors), `next build` (compiled cleanly in 14.7s), end-to-end FastAPI seeded demo smoke probe verified, and updated `README.md`, `docs/FEATURES.md`, and `docs/TESTING.md`.
+
 ### Added — FastAPI Backend, Sarvam AI Gateway & Comprehensive Test Suite
 - **FastAPI Backend (`backend/app/`):**
   - SQLAlchemy 2.0 schema covering Users, Expenses, LineItems, CommuteLogs, Nudges, GoalJars, UdhaarSplits, RecurringBills, BulkGroceryItems, and MCPConnections.
