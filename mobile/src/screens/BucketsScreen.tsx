@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import SplitItemsModal from "../components/SplitItemsModal";
 import { mobileApi } from "../lib/api";
 import { CATEGORY_LABELS, formatINR } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { COLORS } from "../theme/colors";
 import type { Expense, UdhaarEntry } from "../types/api";
 
@@ -12,8 +14,10 @@ interface Props {
 }
 
 export default function BucketsScreen({ expenses, onRefresh }: Props) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<string>("all");
   const [udhaar, setUdhaar] = useState<UdhaarEntry[]>([]);
+  const [splitting, setSplitting] = useState<Expense | null>(null);
 
   useEffect(() => {
     mobileApi.listUdhaar().then(setUdhaar).catch(() => {});
@@ -38,24 +42,34 @@ export default function BucketsScreen({ expenses, onRefresh }: Props) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       {pendingTriage.length > 0 && (
         <View style={styles.triageCard}>
-          <Text style={styles.triageBadge}>NIGHTLY HISAB-KITAB ({pendingTriage.length} LEFT)</Text>
+          <Text style={styles.triageBadge}>{t("nightly_triage").toUpperCase()} ({pendingTriage.length})</Text>
           <Text style={styles.triageMerchant}>{pendingTriage[0].merchant} · {formatINR(pendingTriage[0].user_share_amount)}</Text>
           <Text style={styles.triageDesc}>{pendingTriage[0].description || CATEGORY_LABELS[pendingTriage[0].category]}</Text>
           <View style={styles.row}>
             <TouchableOpacity style={styles.regretBtn} onPress={() => triage(pendingTriage[0].id, "regret")}>
-              <Text style={styles.regretText}>👎 Impulse / Regret</Text>
+              <Text style={styles.regretText}>👎 {t("btn_impulse_regret")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.splitBtn} onPress={() => setSplitting(pendingTriage[0])}>
+              <Text style={styles.splitText}>✂️ {t("btn_split_bill")}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.worthBtn} onPress={() => triage(pendingTriage[0].id, "worth_it")}>
-              <Text style={styles.worthText}>👍 Worth It (+10 XP)</Text>
+              <Text style={styles.worthText}>👍 {t("btn_worth_it")}</Text>
             </TouchableOpacity>
           </View>
         </View>
       )}
 
       <View style={styles.row}>
-        {(["all", "need", "want", "impulse"] as const).map((t) => (
-          <TouchableOpacity key={t} onPress={() => setFilter(t)} style={[styles.tabPill, filter === t && styles.tabPillActive]}>
-            <Text style={[styles.tabText, filter === t && { color: "#fff" }]}>{t.toUpperCase()}</Text>
+        {(
+          [
+            { id: "all", label: t("filter_all") },
+            { id: "need", label: t("filter_need") },
+            { id: "want", label: t("filter_want") },
+            { id: "impulse", label: t("filter_impulse") },
+          ] as const
+        ).map((tab) => (
+          <TouchableOpacity key={tab.id} onPress={() => setFilter(tab.id)} style={[styles.tabPill, filter === tab.id && styles.tabPillActive]}>
+            <Text style={[styles.tabText, filter === tab.id && { color: "#fff" }]}>{tab.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -89,13 +103,16 @@ export default function BucketsScreen({ expenses, onRefresh }: Props) {
                 <Text style={[styles.shiftText, exp.intent_tier === tier && { color: "#fff" }]}>{tier}</Text>
               </TouchableOpacity>
             ))}
+            <TouchableOpacity onPress={() => setSplitting(exp)} style={styles.splitChip}>
+              <Text style={styles.splitChipText}>✂️ {t("btn_split_bill")}</Text>
+            </TouchableOpacity>
           </View>
         </View>
       ))}
 
       {udhaar.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.merchant}>Dost Udhaar (Friend Splits)</Text>
+          <Text style={styles.merchant}>{t("dost_udhaar")}</Text>
           {udhaar.map((u) => (
             <View key={u.id} style={styles.rowBetween}>
               <Text style={styles.muted}>
@@ -119,6 +136,7 @@ export default function BucketsScreen({ expenses, onRefresh }: Props) {
           ))}
         </View>
       )}
+      <SplitItemsModal expense={splitting} onClose={() => setSplitting(null)} onSaved={onRefresh} />
     </ScrollView>
   );
 }
@@ -136,6 +154,10 @@ const styles = StyleSheet.create({
   regretText: { color: COLORS.rose, fontWeight: "800", fontSize: 12 },
   worthBtn: { flex: 1, backgroundColor: COLORS.emerald, paddingVertical: 10, borderRadius: 12, alignItems: "center" },
   worthText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  splitBtn: { backgroundColor: "#FEF3C7", paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12, alignItems: "center" },
+  splitText: { color: "#92400E", fontWeight: "800", fontSize: 12 },
+  splitChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#FCD34D" },
+  splitChipText: { fontSize: 11, fontWeight: "800", color: "#92400E" },
   tabPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
   tabPillActive: { backgroundColor: COLORS.pine, borderColor: COLORS.pine },
   tabText: { fontSize: 11, fontWeight: "800", color: COLORS.muted },

@@ -5,6 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import { mobileApi } from "../lib/api";
 import { speakWithSarvamNative } from "../lib/audio";
 import { formatINR } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { COLORS } from "../theme/colors";
 import type { MCPConnectionInfo, UserProfile } from "../types/api";
 
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function FoodMCPScreen({ user, onClaimed }: Props) {
+  const { t } = useI18n();
   const [craving, setCraving] = useState("Chicken Biryani");
   const [conns, setConns] = useState<MCPConnectionInfo[]>([]);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
@@ -76,11 +78,11 @@ export default function FoodMCPScreen({ user, onClaimed }: Props) {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.title}>Find Cheaper 4.1★+ Deals & 15-Min Recipe</Text>
+        <Text style={styles.title}>{t("food_title")}</Text>
         <View style={styles.row}>
           <TextInput value={craving} onChangeText={setCraving} style={styles.input} placeholder="Biryani, Paneer Roll, Dosa..." />
           <TouchableOpacity style={styles.searchBtn} onPress={() => search()} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.whiteText}>Compare</Text>}
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.whiteText}>{t("food_find_swap")}</Text>}
           </TouchableOpacity>
         </View>
         <View style={styles.row}>

@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { mobileApi } from "../lib/api";
+import { getApiBase, getToken, mobileApi } from "../lib/api";
 import { playBase64AudioNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
+import { useI18n } from "../lib/i18n";
 import { COLORS } from "../theme/colors";
 import type { UserProfile } from "../types/api";
 
@@ -13,20 +14,66 @@ interface Turn {
 }
 
 export default function CoachScreen({ user }: { user: UserProfile }) {
+  const { t } = useI18n();
   const [turns, setTurns] = useState<Turn[]>([
     {
       role: "coach",
-      text: `Namaste ${user.name}! Ask me anything about your Safe-to-Spend, Blinkit leaks, or Metro trade-offs in ${user.preferred_language}.`,
+      text: `${t("greeting_namaste")} ${user.name}! Ask me anything about your ${t("daily_safe_to_spend")}, quick-commerce leaks, or Metro trade-offs in ${user.preferred_language}.`,
     },
   ]);
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [callActive, setCallActive] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    return () => {
+      wsRef.current?.close();
+    };
+  }, []);
+
+  function toggleLiveCall() {
+    if (callActive) {
+      try {
+        wsRef.current?.send(JSON.stringify({ type: "end" }));
+        wsRef.current?.close();
+      } catch {}
+      wsRef.current = null;
+      setCallActive(false);
+      return;
+    }
+    const token = getToken();
+    if (!token) return;
+    const wsUrl = `${getApiBase().replace(/^http/, "ws")}/api/sarvam/ws/call-munimji?token=${encodeURIComponent(token)}&language_code=${encodeURIComponent(user.preferred_language)}`;
+    const ws = new WebSocket(wsUrl);
+    wsRef.current = ws;
+    ws.onopen = () => {
+      setCallActive(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    };
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data));
+        if (msg.event === "coach.text") {
+          setTurns((p) => [...p, { role: "coach", text: `📞 ${msg.text}` }]);
+        } else if (msg.event === "coach.audio" && msg.audio_base64) {
+          playBase64AudioNative(msg.audio_base64, "audio/mpeg").catch(() => {});
+        }
+      } catch {}
+    };
+    ws.onclose = () => setCallActive(false);
+  }
 
   async function sendText(q?: string) {
     const msg = (q ?? input).trim();
     if (!msg || busy) return;
     setInput("");
+    if (callActive && wsRef.current?.readyState === 1) {
+      setTurns((p) => [...p, { role: "user", text: `📞 ${msg}` }]);
+      wsRef.current.send(JSON.stringify({ type: "text_turn", text: msg }));
+      return;
+    }
     setTurns((p) => [...p, { role: "user", text: msg }]);
     setBusy(true);
     try {
@@ -90,11 +137,17 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     <View style={styles.screen}>
       <View style={styles.banner}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Munim-ji Voice Coach</Text>
-          <Text style={styles.sub}>{user.preferred_language} · {user.persona} · Sarvam Saaras + Bulbul</Text>
+          <Text style={styles.title}>{t("coach_title")}</Text>
+          <Text style={styles.sub}>{user.preferred_language} · {user.persona} · Sarvam Streaming</Text>
         </View>
+        <TouchableOpacity
+          style={[styles.callBtn, callActive && { backgroundColor: COLORS.rose }]}
+          onPress={toggleLiveCall}
+        >
+          <Text style={styles.callText}>{callActive ? "📵 End" : "📞 Live"}</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.briefBtn} onPress={playMorningBriefing} disabled={busy}>
-          <Text style={styles.briefText}>🌅 Briefing</Text>
+          <Text style={styles.briefText}>🌅 {t("coach_briefing").split(" ")[0]}</Text>
         </TouchableOpacity>
       </View>
 
@@ -140,6 +193,8 @@ const styles = StyleSheet.create({
   sub: { color: "#A7F3D0", fontSize: 11, marginTop: 2 },
   briefBtn: { backgroundColor: COLORS.amber, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   briefText: { color: COLORS.pine, fontSize: 12, fontWeight: "800" },
+  callBtn: { backgroundColor: COLORS.emerald, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12 },
+  callText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   chat: { flex: 1 },
   bubble: { maxWidth: "85%", borderRadius: 18, padding: 12 },
   userBubble: { alignSelf: "flex-end", backgroundColor: COLORS.pine },

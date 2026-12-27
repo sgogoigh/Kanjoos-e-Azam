@@ -1,0 +1,131 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { mobileApi } from "./api";
+
+export const DEFAULT_UI_STRINGS: Record<string, string> = {
+  app_name: "Kanjoos-e-Azam",
+  tagline: "Smart Multilingual Indian Money Buddy",
+  nav_home: "Dashboard",
+  nav_buckets: "Buckets & Split",
+  nav_food: "Food MCP",
+  nav_commute: "Metro vs Auto",
+  nav_coach: "Voice Coach",
+  nav_toolkit: "Money Tools",
+  greeting_namaste: "Namaste",
+  daily_safe_to_spend: "Daily Safe-to-Spend",
+  left_today: "left today",
+  days_left: "days left this month",
+  spent_today: "Spent today",
+  tomorrow_limit: "Tomorrow's limit",
+  convenience_tax: "Hidden Convenience Tax",
+  convenience_tax_sub: "Delivery, platform, packaging & surge fees",
+  impulse_spend: "Impulse / Junk",
+  real_saved: "Real Saved",
+  udhaar_owed: "Friends owe you",
+  capture_title: "Zero-Friction Multi-Modal Capture",
+  capture_voice_hint: "Speak or type expenses in your language",
+  btn_log: "Log",
+  btn_scan_bill: "Scan Bill",
+  btn_sms_paste: "Bank SMS Paste",
+  btn_speak: "Speak",
+  btn_claim_savings: "Claim Savings",
+  btn_worth_it: "Worth It",
+  btn_impulse_regret: "Impulse / Regret",
+  btn_split_bill: "Split Bill",
+  active_nudges: "Active Kanjoos Nudges & Swaps",
+  goal_jars: "Savings Goal Jars",
+  spend_breakdown: "This Month's Spend Breakdown",
+  nightly_triage: "Nightly Hisab-Kitab Triage",
+  segregated_buckets: "Segregated Expense Buckets",
+  filter_all: "All",
+  filter_need: "Essential",
+  filter_want: "Want",
+  filter_impulse: "Impulse",
+  dost_udhaar: "Dost Udhaar (Friend Splits)",
+  bulk_list: "Weekly Bulk Grocery List",
+  food_title: "What are you craving right now?",
+  food_find_swap: "Find Cheaper Swap",
+  food_cook_instead: "Cook It Instead",
+  food_cook_voice: "Cook With Me (Voice)",
+  transit_title: "Dynamic Metro vs Auto Analyzer",
+  transit_detect_gps: "Detect My City (GPS)",
+  transit_compare: "Compare Trade-Off",
+  transit_pref_label: "Public Transit Preference",
+  coach_title: "Munim-ji Multilingual Voice Coach",
+  coach_briefing: "15s Morning Briefing",
+  coach_live_call: "Call Munim-ji Live",
+  tool_splitwise: "Splitwise & Flatmates",
+  tool_subscriptions: "Subscription Assassin",
+  tool_email_statement: "Email Annotated Statement",
+  tool_chillar_shield: "Chillar Sweep & Sale Shield",
+  tool_voice_clone: "Consent Voice Clone",
+  tool_vault: "Warranty & Tax Vault",
+  tool_bots: "WhatsApp & Telegram Bot",
+  btn_preferences: "Language · City · Transit",
+  btn_sign_out: "Sign Out",
+  offline_queue_banner: "Saved offline — tap to sync",
+};
+
+interface I18nCtx {
+  languageCode: string;
+  loading: boolean;
+  t: (key: string, fallback?: string) => string;
+}
+
+const I18nContext = createContext<I18nCtx>({
+  languageCode: "en-IN",
+  loading: false,
+  t: (key, fallback) => DEFAULT_UI_STRINGS[key] || fallback || key,
+});
+
+export function I18nProvider({ languageCode, children }: { languageCode: string; children: React.ReactNode }) {
+  const [strings, setStrings] = useState<Record<string, string>>(DEFAULT_UI_STRINGS);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const lang = languageCode || "en-IN";
+    if (lang === "en-IN") {
+      setStrings(DEFAULT_UI_STRINGS);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const key = `kanjoos_mobile_i18n_v1_${lang}`;
+    AsyncStorage.getItem(key)
+      .then((raw) => {
+        if (!cancelled && raw) {
+          setStrings({ ...DEFAULT_UI_STRINGS, ...(JSON.parse(raw) as Record<string, string>) });
+        }
+      })
+      .catch(() => {});
+
+    setLoading(true);
+    mobileApi
+      .uiStrings(lang)
+      .then((res) => {
+        if (cancelled) return;
+        const merged = { ...DEFAULT_UI_STRINGS, ...(res.strings || {}) };
+        setStrings(merged);
+        if (res.model !== "fallback-en") {
+          AsyncStorage.setItem(key, JSON.stringify(merged)).catch(() => {});
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [languageCode]);
+
+  const t = (key: string, fallback?: string) => strings[key] || DEFAULT_UI_STRINGS[key] || fallback || key;
+
+  return <I18nContext.Provider value={{ languageCode, loading, t }}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  return useContext(I18nContext);
+}

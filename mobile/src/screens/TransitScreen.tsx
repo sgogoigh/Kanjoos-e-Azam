@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import { mobileApi } from "../lib/api";
 import { playBase64AudioNative } from "../lib/audio";
 import { formatINR } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { COLORS } from "../theme/colors";
 import type { UserProfile } from "../types/api";
 
@@ -23,6 +24,7 @@ const PRESETS: Record<string, { origin: string; dest: string; auto: string }> = 
 };
 
 export default function TransitScreen({ user, onUserUpdated, onClaimed }: Props) {
+  const { t } = useI18n();
   const [city, setCity] = useState(user.city || "Bengaluru");
   const [origin, setOrigin] = useState(PRESETS[user.city]?.origin || "Indiranagar");
   const [dest, setDest] = useState(PRESETS[user.city]?.dest || "Majestic");
@@ -94,9 +96,9 @@ export default function TransitScreen({ user, onUserUpdated, onClaimed }: Props)
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       <View style={styles.card}>
         <View style={styles.rowBetween}>
-          <Text style={styles.title}>Dynamic Metro vs Auto Analyzer</Text>
+          <Text style={styles.title}>{t("transit_title")}</Text>
           <TouchableOpacity style={styles.gpsBtn} onPress={detectGPS}>
-            <Text style={styles.gpsText}>📍 GPS City</Text>
+            <Text style={styles.gpsText}>📍 {t("transit_detect_gps")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -120,7 +122,7 @@ export default function TransitScreen({ user, onUserUpdated, onClaimed }: Props)
           ))}
         </View>
 
-        <Text style={styles.label}>Public Transit Preference:</Text>
+        <Text style={styles.label}>{t("transit_pref_label")}:</Text>
         <View style={styles.row}>
           {(["smart_tradeoff", "always_suggest", "metro_only", "comfort_first"] as const).map((pref) => (
             <TouchableOpacity

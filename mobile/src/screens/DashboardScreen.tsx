@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,8 @@ import * as ImagePicker from "expo-image-picker";
 import { mobileApi } from "../lib/api";
 import { speakWithSarvamNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { formatINR, REGIONAL_VOICE_HINTS } from "../lib/format";
+import { useI18n } from "../lib/i18n";
+import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue } from "../lib/offlineQueue";
 import { COLORS } from "../theme/colors";
 import type { DashboardSummary, Nudge, UserProfile } from "../types/api";
 
@@ -26,24 +28,57 @@ interface Props {
 }
 
 export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSettings }: Props) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [offlineCount, setOfflineCount] = useState(0);
 
   const budget = dashboard?.budget;
 
+  useEffect(() => {
+    listOfflineQueue()
+      .then((q) => setOfflineCount(q.length))
+      .catch(() => {});
+  }, []);
+
+  async function handleFlushOffline() {
+    setBusy("Syncing queued offline expenses...");
+    try {
+      const { synced, remaining } = await flushOfflineQueue();
+      setOfflineCount(remaining);
+      if (synced > 0) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        Alert.alert("Offline Sync Complete!", `Synced ${synced} queued expense(s). Remaining: ${remaining}.`);
+        await onRefresh();
+      } else if (remaining > 0) {
+        Alert.alert("Still Offline", `${remaining} expense(s) remain safely queued on device.`);
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleTextLog() {
     if (!text.trim()) return;
+    const raw = text.trim();
     setBusy("Sarvam 105B + Prism classifying...");
     try {
-      const res = await mobileApi.parseText(text.trim(), "manual", true);
+      const res = await mobileApi.parseText(raw, "manual", true);
       setText("");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert("Logged!", `Saved ${res.saved_expenses.length} expense(s) via ${res.sarvam_model_used}.`);
       await onRefresh();
-    } catch (e) {
-      Alert.alert("Error", (e as Error).message);
+    } catch {
+      const queued = await enqueueOfflineExpense(raw, "manual");
+      setOfflineCount(queued.length);
+      setText("");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      Alert.alert(
+        "Saved Offline!",
+        `No connection right now — "${raw}" is safely queued (${queued.length} pending) and will sync when you tap the Offline banner!`
+      );
     } finally {
       setBusy(null);
     }
@@ -136,9 +171,9 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
       {/* Top Header */}
       <View style={styles.headerRow}>
         <View>
-          <Text style={styles.greeting}>Namaste, {user.name.split(" ")[0]} 👋</Text>
+          <Text style={styles.greeting}>{t("greeting_namaste")}, {user.name.split(" ")[0]} 👋</Text>
           <Text style={styles.subPill}>
-            📍 {user.city} · {user.preferred_language} · 🔥 {dashboard?.streak_days || 1}d streak
+            📍 {user.city} · {user.preferred_language} · 🔥 {dashboard?.streak_days || 1}d
           </Text>
         </View>
         <TouchableOpacity style={styles.settingsChip} onPress={onOpenSettings}>
@@ -146,12 +181,25 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
         </TouchableOpacity>
       </View>
 
+      {/* Offline Sync Queue Banner */}
+      {offlineCount > 0 && (
+        <TouchableOpacity style={styles.offlineBanner} onPress={handleFlushOffline}>
+          <Text style={styles.offlineBannerText}>
+            📴 {offlineCount} · {t("offline_queue_banner")}
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {/* Hero Daily Safe-to-Spend Card */}
       {budget && (
         <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>DAILY SAFE-TO-SPEND · {budget.days_remaining_inclusive} DAYS LEFT</Text>
+          <Text style={styles.heroLabel}>
+            {t("daily_safe_to_spend").toUpperCase()} · {budget.days_remaining_inclusive} {t("days_left").toUpperCase()}
+          </Text>
           <Text style={styles.heroAmount}>{formatINR(budget.left_today)}</Text>
-          <Text style={styles.heroSub}>left of {formatINR(budget.daily_limit)} today · Rank: {budget.rank.current_rank}</Text>
+          <Text style={styles.heroSub}>
+            {t("left_today")} ({formatINR(budget.daily_limit)}) · {budget.rank.current_rank}
+          </Text>
 
           <View style={styles.barTrack}>
             <View
@@ -167,15 +215,15 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
 
           <View style={styles.metricRow}>
             <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>Convenience Tax</Text>
+              <Text style={styles.metricLabel}>{t("convenience_tax")}</Text>
               <Text style={styles.metricValAmber}>{formatINR(budget.convenience_tax_month)}</Text>
             </View>
             <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>Impulse Spend</Text>
+              <Text style={styles.metricLabel}>{t("impulse_spend")}</Text>
               <Text style={styles.metricValRose}>{formatINR(budget.impulse_spend_month)}</Text>
             </View>
             <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>Real Saved</Text>
+              <Text style={styles.metricLabel}>{t("real_saved")}</Text>
               <Text style={styles.metricValGreen}>{formatINR(dashboard?.total_claimed_savings || 0)}</Text>
             </View>
           </View>
@@ -184,7 +232,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
 
       {/* Multi-Modal Native Capture Card */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Voice, Camera & Multi-Language Capture</Text>
+        <Text style={styles.cardTitle}>{t("capture_title")}</Text>
         <View style={styles.captureRow}>
           <TouchableOpacity
             style={[styles.micBtn, recording && styles.micBtnRecording]}
@@ -200,7 +248,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
             style={styles.input}
           />
           <TouchableOpacity style={styles.logBtn} onPress={handleTextLog}>
-            <Text style={styles.logBtnText}>Log</Text>
+            <Text style={styles.logBtnText}>{t("btn_log")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -209,7 +257,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
             <Text style={styles.chipBtnText}>✨ Sample ({user.preferred_language})</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.chipBtn} onPress={() => handleScanReceipt(true)}>
-            <Text style={styles.chipBtnText}>📸 Camera Bill</Text>
+            <Text style={styles.chipBtnText}>📸 {t("btn_scan_bill")}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.chipBtn} onPress={() => handleScanReceipt(false)}>
             <Text style={styles.chipBtnText}>🖼️ UPI Screenshot</Text>
@@ -226,7 +274,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
       {/* Active Nudges ("Was that really necessary?") */}
       {dashboard && dashboard.pending_nudges.length > 0 && (
         <View style={{ gap: 10 }}>
-          <Text style={styles.sectionHeading}>Active Nudges & Swaps</Text>
+          <Text style={styles.sectionHeading}>{t("active_nudges")}</Text>
           {dashboard.pending_nudges.slice(0, 4).map((n) => (
             <View key={n.id} style={styles.card}>
               <View style={styles.headerRow}>
@@ -235,14 +283,14 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
                   style={styles.speakBtn}
                   onPress={() => speakWithSarvamNative(n.message_localized || n.message, user.preferred_language, user.persona)}
                 >
-                  <Text style={styles.speakBtnText}>🔊 Speak</Text>
+                  <Text style={styles.speakBtnText}>🔊 {t("btn_speak")}</Text>
                 </TouchableOpacity>
               </View>
               <Text style={styles.muted}>{n.message_localized || n.message}</Text>
               <View style={styles.actionRow}>
                 {n.potential_savings_inr > 0 && (
                   <TouchableOpacity style={styles.claimBtn} onPress={() => handleClaimNudge(n)}>
-                    <Text style={styles.claimBtnText}>Claim {formatINR(n.potential_savings_inr)}</Text>
+                    <Text style={styles.claimBtnText}>{t("btn_claim_savings")} ({formatINR(n.potential_savings_inr)})</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
@@ -252,7 +300,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
                     await onRefresh();
                   }}
                 >
-                  <Text style={styles.chipBtnText}>Worth It</Text>
+                  <Text style={styles.chipBtnText}>{t("btn_worth_it")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -263,7 +311,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
       {/* Goal Jars */}
       {dashboard && dashboard.goal_jars.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Savings Goal Jars</Text>
+          <Text style={styles.cardTitle}>{t("goal_jars")}</Text>
           {dashboard.goal_jars.map((jar) => (
             <View key={jar.id} style={{ gap: 4 }}>
               <View style={styles.headerRow}>
@@ -291,6 +339,8 @@ const styles = StyleSheet.create({
   subPill: { fontSize: 12, color: COLORS.muted, fontWeight: "600", marginTop: 2 },
   settingsChip: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12 },
   settingsText: { fontSize: 12, fontWeight: "800", color: COLORS.pine },
+  offlineBanner: { backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#F59E0B", borderRadius: 16, padding: 12 },
+  offlineBannerText: { fontSize: 12, fontWeight: "800", color: "#92400E", textAlign: "center" },
   heroCard: { backgroundColor: COLORS.pine, borderRadius: 24, padding: 18, gap: 8 },
   heroLabel: { color: "#6EE7B7", fontSize: 11, fontWeight: "800", letterSpacing: 0.8 },
   heroAmount: { color: "#fff", fontSize: 38, fontWeight: "800" },
