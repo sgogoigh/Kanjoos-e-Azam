@@ -6,6 +6,21 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
+### Added — FastAPI Backend, Sarvam AI Gateway & Comprehensive Test Suite
+- **FastAPI Backend (`backend/app/`):**
+  - SQLAlchemy 2.0 schema covering Users, Expenses, LineItems, CommuteLogs, Nudges, GoalJars, UdhaarSplits, RecurringBills, BulkGroceryItems, and MCPConnections.
+  - **Authentication (`app/auth/security.py`, `app/routers/auth.py`):** Live Google Sign-In OAuth 2.0 / OIDC with signed CSRF `state` validation (supporting Web + Mobile deep-link `kanjoos://auth/callback`) plus 1-click Instant Demo JWT sign-in & realistic Indian data seeder.
+  - **100% Sarvam AI Gateway (`app/sarvam/client.py`, `languages.py`):** Unified async client supporting all 22 scheduled Indian languages + English across `sarvam-105b`, `sarvam-105b-conversations`, `sarvam-prism`, `saaras:v4`, `bulbul:v3` / `bulbul:v4-flash` (with LRU audio cache), `mayura:v1`, `sarvam-translate:v1`, `text-lid`, `transliterate`, and `sarvam-vision` Document AI receipt extraction.
+  - **Budget & Gamification Engine (`app/engines/budget.py`):** Dynamic Daily Safe-to-Spend math using personal shares (Udhaar excluded), leap-year & last-day-of-month safety, line-item tier rollups, Convenience Tax tracking, and Kanjoos XP Rank progression.
+  - **Multi-Modal Expense Parser (`app/engines/parser.py`):** Indian number slang normalization (*dedh sau*, *dhai sau*, *paune do sau*, *2.5k*), bank/UPI SMS privacy redaction + duplicate detection, mixed bill line-item splitting, friend Udhaar parsing, and `sarvam-105b` JSON extraction.
+  - **Dynamic City & 4-Metro Commute Engine (`app/engines/transit.py`, `data/metro_networks.py`):** GPS & landmark city resolution across **Bengaluru, Delhi NCR, Mumbai, Hyderabad** + non-metro public bus dynamic fallback, Dijkstra shortest-path metro routing with interchange penalties & official fare slabs, honoring user's `prefer_public_transit` & `transit_preference` settings.
+  - **Quick-Commerce Impulse Shield (`app/engines/impulse.py`):** Late-night Zepto/Blinkit/Instamart detection, pharmacy/medicine exemption, mixed-cart split detection, Convenience Tax ratio alerting, and persona-styled *"Was that really necessary?"* voice nudges.
+  - **Food & Craving Optimizer (`app/engines/food_mcp.py`):** Real Streamable HTTP MCP client adapters (`mcp` SDK) for Zomato MCP & Swiggy Builders Club MCP + OAuth flow + toggleable realistic Sandbox, true landed-cost calculator, rating floor enforcement, and `sarvam-105b` 15-minute easy home recipes.
+  - **Multilingual Voice Coach (`app/engines/coach.py`, `app/routers/coach_sarvam.py`):** Grounded Q&A & morning audio briefings in the user's language and persona.
+- **Automated Test Suite (`backend/tests/`):**
+  - **34 / 34** offline unit, edge-case, and FastAPI HTTP integration tests passing in `0.63s` (caught and fixed a real colon-delimited mixed bill parsing edge case!).
+  - **5 / 5** live Sarvam AI integration tests (`pytest -m live_sarvam`) passing in `5.97s` against `api.sarvam.ai`.
+
 ### Added — Planning, Live API Verification & Documentation Suite
 - **Live Sarvam AI API Discovery & Verification:** Empirically probed all Sarvam endpoints against `SARVAM_API_KEY`:
   - Confirmed `sarvam-105b` (with `reasoning_effort="none"|"low"` and native tool-calling) and `sarvam-105b-conversations` (~257ms) on `POST /v2/chat/completions`.

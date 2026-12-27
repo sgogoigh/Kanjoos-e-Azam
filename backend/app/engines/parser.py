@@ -176,17 +176,21 @@ def heuristic_parse_expenses(raw_text: str, city: str = "Bengaluru") -> list[Par
         if sms_items:
             return sms_items
 
-    # Split multi-expense clauses on commas, 'aur', 'and', ';'
-    # Protect 'chips aur doodh' inside a single Blinkit/Zepto phrase by splitting only when each segment has a number
-    raw_clauses = [c.strip() for c in re.split(r"[,;\n]+|\band\b|\baur\b", normalized) if c.strip()]
-    merged_clauses: list[str] = []
-    for clause in raw_clauses:
-        if merged_clauses and not re.search(r"\d", clause):
-            merged_clauses[-1] = f"{merged_clauses[-1]} and {clause}"
-        elif merged_clauses and not re.search(r"\d", merged_clauses[-1]):
-            merged_clauses[-1] = f"{merged_clauses[-1]} {clause}"
-        else:
-            merged_clauses.append(clause)
+    # Keep itemized colon-bills intact (e.g. "Zepto 248: Doritos 50, Milk 68, Handling Fee 45")
+    if ":" in normalized and "\n" not in normalized and re.match(r"^\s*[A-Za-z][A-Za-z\s&']{1,30}\s+(?:₹|rs\.?|inr)?\s*\d+", normalized, flags=re.I):
+        merged_clauses = [normalized.strip()]
+    else:
+        # Split multi-expense clauses on commas, 'aur', 'and', ';'
+        # Protect 'chips aur doodh' inside a single Blinkit/Zepto phrase by splitting only when each segment has a number
+        raw_clauses = [c.strip() for c in re.split(r"[,;\n]+|\band\b|\baur\b", normalized) if c.strip()]
+        merged_clauses: list[str] = []
+        for clause in raw_clauses:
+            if merged_clauses and not re.search(r"\d", clause):
+                merged_clauses[-1] = f"{merged_clauses[-1]} and {clause}"
+            elif merged_clauses and not re.search(r"\d", merged_clauses[-1]):
+                merged_clauses[-1] = f"{merged_clauses[-1]} {clause}"
+            else:
+                merged_clauses.append(clause)
 
     candidates: list[ParsedExpenseCandidate] = []
     for clause in merged_clauses:

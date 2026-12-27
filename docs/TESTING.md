@@ -18,54 +18,54 @@ This document tracks **every test suite, edge-case matrix, live Sarvam AI integr
 ## 2. Critical Edge Cases Verified by Automated Tests
 
 ### Budget & Daily Safe-to-Spend (`test_budget.py`)
-- [ ] Normal mid-month daily safe-to-spend calculation
-- [ ] Last day of month (`days_left = 1`) — no division-by-zero
-- [ ] Leap year February 29 handling
-- [ ] Fixed bills + savings target exceeding monthly income (clamps safely to ₹0 without crash)
-- [ ] Massive overspend today produces negative `left_today` and recalibrates remaining days accurately
-- [ ] Group split bill (`amount=2400`, `user_share_amount=600`) deducts ONLY `₹600` from Daily Safe-to-Spend
-- [ ] Kanjoos XP rank thresholds (`0`, `100`, `300`, `700`, `1500+`)
+- [x] Normal mid-month daily safe-to-spend calculation
+- [x] Last day of month (`days_left = 1`) — no division-by-zero
+- [x] Leap year February 29 handling
+- [x] Fixed bills + savings target exceeding monthly income (clamps safely to ₹0 without crash)
+- [x] Massive overspend today produces negative `left_today` and recalibrates remaining days accurately
+- [x] Group split bill (`amount=2400`, `user_share_amount=600`) deducts ONLY `₹600` from Daily Safe-to-Spend
+- [x] Kanjoos XP rank thresholds (`0`, `100`, `300`, `700`, `1500+`)
 
 ### Voice / Text / SMS Expense Parser (`test_parser.py`)
-- [ ] Indian number slang parsing (`dedh sau` -> 150, `dhai sau` -> 250, `paune do sau` -> 175, `sava sau` -> 125, `2.5k` -> 2500)
-- [ ] Multi-expense single-sentence splitting
-- [ ] Bank/UPI SMS account number & OTP redaction before LLM exposure
-- [ ] Ignoring promotional / OTP / credit SMS messages
-- [ ] Duplicate SMS detection guard
-- [ ] Mixed Zepto/Blinkit bill splitting into `need`, `impulse`, and `fee` line items
-- [ ] Negative/zero/malformed input graceful rejection
+- [x] Indian number slang parsing (`dedh sau` -> 150, `dhai sau` -> 250, `paune do sau` -> 175, `sava sau` -> 125, `2.5k` -> 2500)
+- [x] Multi-expense single-sentence splitting
+- [x] Bank/UPI SMS account number & OTP redaction before LLM exposure
+- [x] Ignoring promotional / OTP / credit SMS messages
+- [x] Duplicate SMS detection guard
+- [x] Mixed Zepto/Blinkit bill splitting into `need`, `impulse`, and `fee` line items
+- [x] Negative/zero/malformed input graceful rejection
 
 ### Dynamic City & 4-Metro Commute Trade-Off Engine (`test_transit.py`)
-- [ ] GPS coordinate -> dynamic city detection for Bengaluru, Delhi NCR, Mumbai, Hyderabad, and non-metro city (Pune/Jaipur)
-- [ ] Landmark inference when city is omitted (*"Hauz Khas to Rajiv Chowk"* -> Delhi NCR)
-- [ ] Same-line metro route (e.g., Bengaluru Purple Line Indiranagar -> Majestic)
-- [ ] Multi-line interchange route (e.g., Hyderabad Hitec City Blue -> Ameerpet -> Red; Delhi Hauz Khas Yellow -> Rajiv Chowk -> Blue)
-- [ ] Honest "Auto Wins" verdict when metro requires excessive walking/detour for minimal savings
-- [ ] Non-metro city fallback recommending City Bus / Shared Auto / Rapido instead of hallucinating a metro
-- [ ] User `transit_preference` modes (`always_suggest`, `smart_tradeoff`, `metro_only`, `comfort_first`) change verdicts predictably
-- [ ] Origin == Destination zero-distance guard
+- [x] GPS coordinate -> dynamic city detection for Bengaluru, Delhi NCR, Mumbai, Hyderabad, and non-metro city (Pune/Jaipur)
+- [x] Landmark inference when city is omitted (*"Hauz Khas to Rajiv Chowk"* -> Delhi NCR)
+- [x] Same-line metro route (e.g., Bengaluru Purple Line Indiranagar -> Majestic)
+- [x] Multi-line interchange route (e.g., Hyderabad Hitec City Blue -> Ameerpet -> Red; Delhi Hauz Khas Yellow -> Rajiv Chowk -> Blue)
+- [x] Honest "Auto Wins" verdict when metro requires excessive walking/detour for minimal savings
+- [x] Non-metro city fallback recommending City Bus / Shared Auto / Rapido instead of hallucinating a metro
+- [x] User `transit_preference` modes (`always_suggest`, `smart_tradeoff`, `metro_only`, `comfort_first`) change verdicts predictably
+- [x] Origin == Destination zero-distance guard
 
 ### Quick-Commerce Impulse Shield & Convenience Tax (`test_impulse.py`)
-- [ ] Late-night Blinkit/Zepto snacks trigger `"Was that really necessary?"` nudge
-- [ ] Pharmacy/medical urgent order at midnight (`Crocin`, `ORS`, `Apollo`) suppresses impulse shaming!
-- [ ] Mixed essentials + junk bill isolates junk subtotal and suggests bill split + weekly bulk list
-- [ ] High convenience-fee ratio (>12% handling + delivery + rain surge) flagged accurately
-- [ ] Convenience Tax rollup sums fees cleanly across all merchants
+- [x] Late-night Blinkit/Zepto snacks trigger `"Was that really necessary?"` nudge
+- [x] Pharmacy/medical urgent order at midnight (`Crocin`, `ORS`, `Apollo`) suppresses impulse shaming!
+- [x] Mixed essentials + junk bill isolates junk subtotal and suggests bill split + weekly bulk list
+- [x] High convenience-fee ratio (>12% handling + delivery + rain surge) flagged accurately
+- [x] Convenience Tax rollup sums fees cleanly across all merchants
 
 ### Food MCP + Landed Cost + Recipe Engine (`test_food_mcp.py`)
-- [ ] True landed cost formula (`base + packaging + delivery + platform + GST - coupon`) ranks a cheaper total dish above a deceptive low-base/high-fee dish
-- [ ] Rating floor enforcement (never recommends a <4.0★ restaurant just because it's cheap)
-- [ ] Zomato vs. Swiggy cross-platform comparison in Sandbox mode
-- [ ] Live MCP toggle gracefully falls back to Sandbox with clear warning metadata when OAuth token is absent/expired
-- [ ] Veg/non-veg dietary filter respected
+- [x] True landed cost formula (`base + packaging + delivery + platform + GST - coupon`) ranks a cheaper total dish above a deceptive low-base/high-fee dish
+- [x] Rating floor enforcement (never recommends a <4.0★ restaurant just because it's cheap)
+- [x] Zomato vs. Swiggy cross-platform comparison in Sandbox mode
+- [x] Live MCP toggle gracefully falls back to Sandbox with clear warning metadata when OAuth token is absent/expired
+- [x] Veg/non-veg dietary filter respected
 
 ### Live Sarvam AI API Verification (`test_sarvam_live.py`)
-- [ ] `sarvam-105b` JSON extraction (`reasoning_effort="none"`) + tool-calling
-- [ ] `sarvam-105b-conversations` persona Hinglish nudge
-- [ ] `sarvam-prism` `/v2/systemone` calibrated classification & nudge gating
-- [ ] `bulbul:v3` TTS -> `saaras:v4` (`codemix`) STT audio round-trip verification
-- [ ] `mayura:v1` (`code-mixed`) + `sarvam-translate:v1` (Tamil/Kannada/Bengali) translation
-- [ ] `text-lid` language + script identification
+- [x] `sarvam-105b` JSON extraction (`reasoning_effort="none"`) + tool-calling
+- [x] `sarvam-105b-conversations` persona Hinglish nudge
+- [x] `sarvam-prism` `/v2/systemone` calibrated classification & nudge gating
+- [x] `bulbul:v3` TTS -> `saaras:v4` (`codemix`) STT audio round-trip verification
+- [x] `mayura:v1` (`code-mixed`) + `sarvam-translate:v1` (Tamil/Kannada/Bengali) translation
+- [x] `text-lid` language + script identification
 
 ---
 
@@ -73,4 +73,7 @@ This document tracks **every test suite, edge-case matrix, live Sarvam AI integr
 
 | Run # | Timestamp (IST) | Commit | Suite | Passed / Failed / Skipped | Notes |
 | :---: | :--- | :--- | :--- | :---: | :--- |
-| **#0** | 2026-12-27 08:59 | Pre-code probe | Live Sarvam API Endpoint Probe (`sarvam-105b`, `sarvam-105b-conversations`, `sarvam-prism`, `saaras:v4`, `bulbul:v3`, `mayura:v1`, `sarvam-translate:v1`, `text-lid`, `transliterate`, `tts/stream`) | **10 / 0 / 0** | Verified active model IDs, `sarvam-m` deprecation, `sarvam-prism` `criteria` schema, `saaras:v4` `codemix` currency normalization, and ~200–700ms latencies |
+| **#0** | 2026-12-27 08:59 | `05dd902` | Live Sarvam API Endpoint Probe | **10 / 0 / 0** | Verified active model IDs, `sarvam-m` deprecation, `sarvam-prism` `criteria` schema, `saaras:v4` `codemix` currency normalization |
+| **#1** | 2026-12-27 09:13 | `3e14189` | Backend Unit & API Suite (`pytest -m "not live_sarvam"`) | **33 / 1 / 5** | Caught real colon-bill comma-splitting bug in `heuristic_parse_expenses`; fixed immediately |
+| **#2** | 2026-12-27 09:14 | Next commit | Backend Unit & API Suite (`pytest -m "not live_sarvam"`) | **34 / 0 / 5** | 100% pass in 0.63s across budget, parser, 4-metro transit, impulse shield, food MCP, and FastAPI endpoints |
+| **#3** | 2026-12-27 09:14 | Next commit | Live Sarvam AI Integration Suite (`pytest -m live_sarvam`) | **5 / 0 / 34** | 100% pass in 5.97s live against `api.sarvam.ai` (`sarvam-105b`, `sarvam-prism`, `bulbul:v3`->`saaras:v4`, `mayura:v1`, `sarvam-translate:v1`, `text-lid`) |
