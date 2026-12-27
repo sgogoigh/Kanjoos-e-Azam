@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ChefHat, ExternalLink, Plug, Search, Sparkles, Star, Volume2 } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatINR, playBase64Audio } from "@/lib/platform";
+import { api, API_BASE } from "@/lib/api";
+import { formatINR, playBase64Audio, playStreamingTTS } from "@/lib/platform";
 import type { MCPConnectionInfo, UserProfile } from "@/types/api";
 
 interface Props {
@@ -62,8 +62,12 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
     setSpeakingRecipe(true);
     try {
       const script = `${recipe.title}. ` + recipe.steps.map((s, i) => `Step ${i + 1}: ${s}`).join(" ");
-      const audio = await api.tts(script, user.preferred_language, user.persona);
-      await playBase64Audio(audio.audio_base64, audio.mime_type);
+      try {
+        await playStreamingTTS(API_BASE, script, user.preferred_language, user.persona);
+      } catch {
+        const audio = await api.tts(script, user.preferred_language, user.persona);
+        await playBase64Audio(audio.audio_base64, audio.mime_type);
+      }
     } finally {
       setSpeakingRecipe(false);
     }

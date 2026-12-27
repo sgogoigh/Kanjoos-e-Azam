@@ -117,15 +117,19 @@
 
 ---
 
-## 4. Official Python SDK (`sarvamai>=0.1.52`) & Quickstart Script
+## 4. Official Python SDK (`sarvamai>=0.1.52`), Streaming & Pronunciation Dictionary
 
-The repository installs and verifies the official `sarvamai` Python SDK (`sarvamai>=0.1.52` in `backend/requirements.txt`).
+The repository uses the official `sarvamai` Python SDK (`sarvamai>=0.1.52` in `backend/requirements.txt`) directly inside `SarvamGateway`:
 - **Quickstart Verification Script:** `backend/scripts/sarvam_quickstart.py` — loads `SARVAM_API_KEY` from `.env` (never hardcoded or printed) and runs `SarvamAI(api_subscription_key=...).chat.completions(model="sarvam-105b-conversations", ...)`.
-- **Additional SDK Modules Available for Next Sprint Enhancements:**
-  - `client.dictate_streaming` & `client.speech_to_text_realtime_streaming` — live incremental transcription as the user speaks expenses.
-  - `client.text_to_speech_streaming` — WebSocket token-by-token voice playback for Munim-ji.
-  - `client.pronunciation_dictionary` — custom Indian brand/place pronunciation tuning (`Zepto`, `Blinkit`, `Kanjoos-e-Azam`, `Indiranagar`, `Udhaar`).
-  - `response_format` (`json_object` / `json_schema`) on `client.chat.completions` for strict structured expense JSON.
+- **Live Real-Time Dictation (`dictate_streaming`):** Wired end-to-end at `WS /api/sarvam/ws/dictate` -> pipes browser 16 kHz PCM16 audio into `AsyncSarvamAI.dictate_streaming.connect(mode="codemix", endpointing="vad", stream_type="fast")` and streams `transcript.partial`, `transcript.final`, `dictation.final`, and `output.final` live to `CaptureBar.tsx`!
+- **Real-Time Streaming TTS (`text_to_speech.convert_stream` & `text_to_speech_streaming`):**
+  - HTTP MP3 stream at `POST /api/sarvam/tts/stream` (used directly by the UI for voice nudges & Cook-With-Me steps).
+  - WebSocket streaming proxy at `WS /api/sarvam/ws/tts`.
+  - Upgraded persona voice map to expressive **`bulbul:v4-flash`** regional banking/companion voices (`aayan_hi_conversational`, `shubh_enhi_companion`, `simran_enhi_banking_expressive`, `roopa_hi_conversational`, `chaitra_kn_conversation`, `ishita_mr_conversational`, `gokul_ta_narration`, `kavitha_te_conversation`, etc.) with automatic `bulbul:v3` fallback!
+- **Custom Indian Fintech Pronunciation Dictionary (`pronunciation_dictionary`):**
+  - Idempotently synced via `GET /api/sarvam/pronunciation-dictionary` and `POST /api/sarvam/pronunciation-dictionary/sync` (reuses existing dictionary slot so the 10-dictionary quota is never exhausted).
+  - Automatically attaches `dict_id` across REST TTS, HTTP Streaming TTS, and WebSocket Streaming TTS so Indian fintech & transit terms (`Kanjoos-e-Azam`, `UPI`, `Udhaar`, `Munim-ji`, `Blinkit`, `Zepto`, `Instamart`, `Indiranagar`, `Koramangala`, `Hauz Khas`, `BKC`, `Ameerpet`, `HITEC City`) sound crisp and natural!
+- **Strict Structured Output (`response_format={"type": "json_object"}`):** Enforced on `SarvamGateway.chat_json` for rock-solid `sarvam-105b` expense & recipe JSON parsing.
 
 ---
 

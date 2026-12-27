@@ -6,6 +6,16 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
+### Added — Real-Time Sarvam Streaming (`dictate_streaming`, `text_to_speech_streaming`), `bulbul:v4-flash` & Pronunciation Dictionary
+- Upgraded `SarvamGateway` (`backend/app/sarvam/client.py`, `languages.py`) to use `AsyncSarvamAI`:
+  - **Custom Indian Fintech Pronunciation Dictionary (`pronunciation_dictionary`):** Idempotently syncs pronunciations for `Kanjoos-e-Azam`, `UPI`, `Udhaar`, `Munim-ji`, `Blinkit`, `Zepto`, `Instamart`, `Indiranagar`, `Koramangala`, `Hauz Khas`, `BKC`, `Ameerpet`, `HITEC City`, `DMRC`, `HMRL` and attaches `dict_id` across REST, HTTP Streaming, and WebSocket TTS.
+  - **Expressive `bulbul:v4-flash` Regional Personas:** Upgraded voice presets across Hindi, Indian English/Hinglish banking & companion voices, Bengali, Kannada, Marathi, Gujarati, Punjabi, Tamil, Telugu, and Assamese with automatic `bulbul:v3` fallback.
+  - **Real-Time Streaming Endpoints (`coach_sarvam.py`):** `POST /api/sarvam/tts/stream`, `WS /api/sarvam/ws/tts`, `WS /api/sarvam/ws/dictate` (with `DictateConfigUpdate` Indian app/metro vocabulary), and `GET/POST /api/sarvam/pronunciation-dictionary`.
+  - **Strict JSON Mode:** Added `response_format={"type": "json_object"}` in `SarvamGateway.chat_json`.
+- Upgraded Frontend (`CaptureBar.tsx`, `platform.ts`, `page.tsx`, `FoodMCPPanel.tsx`) with **Live Stream Dictation** (16kHz PCM16 WebSocket streaming words live into the input) and low-latency streaming MP3 TTS playback.
+- Added [docs/NEXT_FEATURES.md](docs/NEXT_FEATURES.md) for interactive Sprint 2 feature prioritization.
+- Verified **41 / 41** backend tests (**34** offline + **7** live Sarvam AI integration tests including live Pronunciation Dictionary, HTTP/WS TTS streaming, and real-time Dictate Streaming WebSocket) + clean `next build`.
+
 ### Added — Official `sarvamai` Python SDK & Quickstart Verification
 - Installed official `sarvamai>=0.1.52` SDK in `backend/.venv` and added it to `backend/requirements.txt`.
 - Added minimal `backend/scripts/sarvam_quickstart.py` using `SarvamAI` + `sarvam-105b-conversations` reading `SARVAM_API_KEY` safely from `.env` and verified live Hinglish output.

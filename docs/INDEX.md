@@ -14,6 +14,7 @@ Welcome to the **Kanjoos-e-Azam** documentation hub. This repository builds a mu
 | **[DESIGN.md](./DESIGN.md)** | UI/UX design system, Indian fintech aesthetic, Indic script typography, mobile-first + desktop layouts, interactive flows, and accessibility | Designers, Frontend Engineers |
 | **[SARVAM_MODELS.md](./SARVAM_MODELS.md)** | Verified Sarvam AI API catalog (`saaras:v4`, `bulbul:v3`/`v4-flash`, `sarvam-105b`, `sarvam-105b-conversations`, `sarvam-prism`, `sarvam-vision`, `mayura:v1`, `sarvam-translate:v1`, `text-lid`), dynamic prompts, and live latency benchmarks | AI / Backend Engineers |
 | **[USE_CASES.md](./USE_CASES.md)** | End-to-end real-life Indian user journeys, persona flows, and subtle behavioral/technical edge cases | Product, QA, Reviewers |
+| **[NEXT_FEATURES.md](./NEXT_FEATURES.md)** | Next-wave feature brainstorm & interactive prioritization roadmap (Sprint 2+) | Product, Engineering |
 | **[TESTING.md](./TESTING.md)** | Testing pyramid, unit/edge-case matrices, live Sarvam API integration tests, and tracked test execution results | Engineers, QA |
 | **[CHANGELOG.md](../CHANGELOG.md)** | Chronological record of all docs, features, architectural milestones, and verified test runs | Everyone |
 

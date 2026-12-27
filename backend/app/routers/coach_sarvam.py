@@ -1,8 +1,14 @@
-"""Multilingual Voice Coach ('Munim-ji') & Direct Sarvam AI Utility routes."""
+"""Multilingual Voice Coach ('Munim-ji'), Real-Time Dictate/TTS Streaming WebSockets,
+Pronunciation Dictionary, and Direct Sarvam AI Utility routes.
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+import asyncio
+import base64
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import StreamingResponse
+from sarvamai.types import DictateAudioInput, DictateConfigUpdate, DictateEnd, DictateFlush, DictateStreamingVocabularyEntry
 from sqlalchemy.orm import Session
 
 from app.auth.security import get_current_user
@@ -37,6 +43,16 @@ def get_personas():
     }
 
 
+@router.get("/sarvam/pronunciation-dictionary")
+async def get_pronunciation_dictionary():
+    return await sarvam_gateway.get_pronunciation_dictionary_info()
+
+
+@router.post("/sarvam/pronunciation-dictionary/sync")
+async def sync_pronunciation_dictionary():
+    return await sarvam_gateway.ensure_pronunciation_dictionary(force_sync=True)
+
+
 @router.post("/sarvam/tts")
 async def synthesize_speech(body: TTSRequest):
     if not sarvam_gateway.is_configured:
@@ -47,6 +63,168 @@ async def synthesize_speech(body: TTSRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Bulbul TTS failed: {exc}") from exc
+
+
+@router.post("/sarvam/tts/stream")
+async def synthesize_speech_stream(body: TTSRequest):
+    """Stream low-latency MP3 audio chunks via Sarvam `bulbul:v4-flash` / `bulbul:v3` + Pronunciation Dictionary."""
+    if not sarvam_gateway.is_configured:
+        raise HTTPException(status_code=503, detail="SARVAM_API_KEY not configured")
+
+    async def _gen():
+        async for chunk in sarvam_gateway.text_to_speech_stream_chunks(
+            body.text, language_code=body.language_code, persona=body.persona
+        ):
+            yield chunk
+
+    return StreamingResponse(_gen(), media_type="audio/mpeg")
+
+
+@router.websocket("/sarvam/ws/tts")
+async def websocket_tts_stream(websocket: WebSocket):
+    """Real-time WebSocket TTS proxy backed by Sarvam `text_to_speech_streaming` + Pronunciation Dictionary."""
+    await websocket.accept()
+    if not sarvam_gateway.is_configured:
+        await websocket.send_json({"type": "error", "detail": "SARVAM_API_KEY not configured"})
+        await websocket.close()
+        return
+
+    try:
+        while True:
+            payload = await websocket.receive_json()
+            text = str(payload.get("text") or "").strip()
+            if not text:
+                continue
+            lang = str(payload.get("language_code") or "hi-IN")
+            persona = str(payload.get("persona") or "witty_friend")
+            async for event in sarvam_gateway.text_to_speech_ws_chunks(
+                text, language_code=lang, persona=persona
+            ):
+                await websocket.send_json(event)
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        try:
+            await websocket.send_json({"type": "error", "detail": str(exc)})
+            await websocket.close()
+        except Exception:
+            pass
+
+
+@router.websocket("/sarvam/ws/dictate")
+async def websocket_dictate_stream(
+    websocket: WebSocket,
+    language_code: str = Query(default="auto"),
+    mode: str = Query(default="codemix"),
+):
+    """Real-time WebSocket dictation proxy backed by Sarvam `dictate_streaming`.
+
+    Client protocol:
+    - Send raw binary PCM16 (16 kHz mono) audio frames, OR JSON:
+      `{"type": "audio", "audio": "<base64 pcm16>"}` | `{"type": "flush"}` | `{"type": "end"}`
+    Server emits JSON events:
+    - `{"event": "ready"}`
+    - `{"event": "transcript.partial", "text": "..."}`
+    - `{"event": "transcript.final", "text": "..."}`
+    - `{"event": "dictation.final", "text": "..."}`
+    - `{"event": "output.final", "text": "..."}`
+    """
+    await websocket.accept()
+    if not sarvam_gateway.is_configured:
+        await websocket.send_json({"event": "error", "detail": "SARVAM_API_KEY not configured"})
+        await websocket.close()
+        return
+
+    try:
+        async with sarvam_gateway.open_dictate_stream(language_code=language_code, mode=mode) as sarvam_ws:
+            # Wait for session.begin and push domain vocabulary for Indian delivery/transit names
+            try:
+                begin_msg = await asyncio.wait_for(sarvam_ws.recv(), timeout=5.0)
+                if getattr(begin_msg, "event", "") == "session.begin":
+                    await sarvam_ws.update_config(
+                        DictateConfigUpdate(
+                            vocabulary=[
+                                DictateStreamingVocabularyEntry(word="Blinkit", sounds_like=["blink it", "blinket"]),
+                                DictateStreamingVocabularyEntry(word="Zepto", sounds_like=["zep to", "zepto"]),
+                                DictateStreamingVocabularyEntry(word="Zomato", sounds_like=["zomato"]),
+                                DictateStreamingVocabularyEntry(word="Swiggy", sounds_like=["swiggy"]),
+                                DictateStreamingVocabularyEntry(word="Instamart", sounds_like=["insta mart"]),
+                                DictateStreamingVocabularyEntry(word="Rapido", sounds_like=["rapido"]),
+                                DictateStreamingVocabularyEntry(word="Indiranagar", sounds_like=["indira nagar"]),
+                                DictateStreamingVocabularyEntry(word="Koramangala", sounds_like=["kora mangala"]),
+                                DictateStreamingVocabularyEntry(word="Majestic", sounds_like=["majestic"]),
+                                DictateStreamingVocabularyEntry(word="Hauz Khas", sounds_like=["hauz khas"]),
+                                DictateStreamingVocabularyEntry(word="Ameerpet", sounds_like=["ameer pet"]),
+                                DictateStreamingVocabularyEntry(word="Udhaar", sounds_like=["udhar"]),
+                                DictateStreamingVocabularyEntry(word="Kanjoos-e-Azam", sounds_like=["kanjoos e azam"]),
+                            ],
+                            context="Indian personal expense logging with rupee amounts, delivery apps, and metro stations.",
+                        )
+                    )
+            except Exception:
+                pass
+            await websocket.send_json({"event": "ready", "language_code": language_code, "mode": mode})
+
+            async def _recv_from_sarvam():
+                while True:
+                    msg = await sarvam_ws.recv()
+                    ev = getattr(msg, "event", "unknown")
+                    text = getattr(msg, "text", None)
+                    payload = {"event": ev}
+                    if text is not None:
+                        payload["text"] = text
+                    if hasattr(msg, "language_code") and getattr(msg, "language_code"):
+                        payload["language_code"] = getattr(msg, "language_code")
+                    await websocket.send_json(payload)
+                    if ev in {"output.final", "session.end", "error"}:
+                        break
+
+            async def _send_to_sarvam():
+                while True:
+                    msg = await websocket.receive()
+                    if msg.get("type") == "websocket.disconnect":
+                        await sarvam_ws.end(DictateEnd())
+                        break
+                    if msg.get("bytes") is not None:
+                        b64 = base64.b64encode(msg["bytes"]).decode("ascii")
+                        await sarvam_ws.send_audio(DictateAudioInput(audio=b64))
+                    elif msg.get("text") is not None:
+                        import json
+
+                        data = json.loads(msg["text"])
+                        t = data.get("type")
+                        if t == "audio" and data.get("audio"):
+                            await sarvam_ws.send_audio(DictateAudioInput(audio=data["audio"]))
+                        elif t == "flush":
+                            await sarvam_ws.flush(DictateFlush())
+                        elif t == "end":
+                            await sarvam_ws.end(DictateEnd())
+                            break
+
+            recv_task = asyncio.create_task(_recv_from_sarvam())
+            send_task = asyncio.create_task(_send_to_sarvam())
+            done, pending = await asyncio.wait({recv_task, send_task}, return_when=asyncio.FIRST_COMPLETED)
+            # If client ended cleanly, give Sarvam up to 4s to deliver final output.final
+            if send_task in done and recv_task in pending:
+                try:
+                    await asyncio.wait_for(recv_task, timeout=4.0)
+                except asyncio.TimeoutError:
+                    recv_task.cancel()
+            else:
+                for p in pending:
+                    p.cancel()
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        try:
+            await websocket.send_json({"event": "error", "detail": str(exc)})
+        except Exception:
+            pass
+    finally:
+        try:
+            await websocket.close()
+        except Exception:
+            pass
 
 
 @router.post("/sarvam/translate")

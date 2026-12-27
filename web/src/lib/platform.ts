@@ -42,6 +42,56 @@ export function playBase64Audio(audioBase64: string, mimeType = "audio/wav"): Pr
   });
 }
 
+export async function playStreamingTTS(
+  apiBase: string,
+  text: string,
+  language_code: string,
+  persona: string
+): Promise<void> {
+  const resp = await fetch(`${apiBase}/api/sarvam/tts/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language_code, persona }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Streaming TTS failed (${resp.status})`);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  return new Promise((resolve, reject) => {
+    if (activeAudio) {
+      activeAudio.pause();
+      activeAudio = null;
+    }
+    const audio = new Audio(url);
+    activeAudio = audio;
+    audio.onended = () => {
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    audio.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Streaming audio playback failed"));
+    };
+    audio.play().catch((err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    });
+  });
+}
+
+export function float32ToPcm16(float32: Float32Array, inputSampleRate: number, targetSampleRate = 16000): Int16Array {
+  const ratio = inputSampleRate / targetSampleRate;
+  const newLen = Math.max(1, Math.round(float32.length / ratio));
+  const out = new Int16Array(newLen);
+  for (let i = 0; i < newLen; i++) {
+    const idx = Math.min(float32.length - 1, Math.round(i * ratio));
+    const s = Math.max(-1, Math.min(1, float32[idx]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
 export function registerServiceWorker(): void {
   if (typeof window !== "undefined" && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});

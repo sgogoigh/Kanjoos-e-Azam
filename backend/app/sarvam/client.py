@@ -1,18 +1,34 @@
-"""Unified async Sarvam AI Gateway wrapping all verified Sarvam endpoints."""
+"""Unified async Sarvam AI Gateway wrapping all verified Sarvam endpoints & official `sarvamai` SDK.
+
+Capabilities:
+- Chat & Agent Reasoning (`sarvam-105b`, `sarvam-105b-conversations`)
+- Calibrated Zero-Output-Token Decisions (`sarvam-prism` on `/v2/systemone`)
+- Batch STT (`saaras:v4`) + Real-Time WebSocket Dictation (`dictate_streaming`)
+- REST TTS, HTTP Streaming TTS (`convert_stream`), and WebSocket Streaming TTS (`text_to_speech_streaming`)
+  with `bulbul:v4-flash` / `bulbul:v3` + Custom Indian Fintech Pronunciation Dictionary (`dict_id`)
+- Colloquial & 22-Language Translation (`mayura:v1`, `sarvam-translate:v1`), LID, Transliteration
+- Receipt & UPI Screenshot Document AI (`sarvam-vision`)
+"""
 
 from __future__ import annotations
 
 import asyncio
-import base64
 import hashlib
 import json
 import re
 from collections import OrderedDict
+from collections.abc import AsyncIterator
 from typing import Any
 import httpx
+from sarvamai import AsyncSarvamAI
 
 from app.config import get_settings
-from app.sarvam.languages import MAYURA_LANGUAGES, resolve_tts_config
+from app.sarvam.languages import (
+    KANJOOS_PRONUNCIATION_DICTIONARY,
+    MAYURA_LANGUAGES,
+    normalize_dictate_language,
+    resolve_tts_config,
+)
 
 
 class _LRUCache:
@@ -75,6 +91,8 @@ class SarvamGateway:
     def __init__(self) -> None:
         self._tts_cache = _LRUCache(maxsize=128)
         self._translate_cache = _LRUCache(maxsize=256)
+        self._pronunciation_dict_id: str | None = None
+        self._pron_lock = asyncio.Lock()
 
     @property
     def _api_key(self) -> str:
@@ -87,6 +105,11 @@ class SarvamGateway:
     @property
     def is_configured(self) -> bool:
         return bool(self._api_key)
+
+    def _sdk(self) -> AsyncSarvamAI:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+        return AsyncSarvamAI(api_subscription_key=self._api_key)
 
     def _bearer_headers(self) -> dict[str, str]:
         return {
@@ -104,6 +127,70 @@ class SarvamGateway:
             headers["Content-Type"] = "application/json"
         return headers
 
+    # ── 0. Pronunciation Dictionary (Custom Indian Fintech / Transit Words) ──
+
+    async def ensure_pronunciation_dictionary(self, *, force_sync: bool = False) -> dict[str, Any]:
+        """Idempotently ensure the Kanjoos-e-Azam pronunciation dictionary exists on Sarvam AI.
+
+        Reuses an existing dictionary (respecting Sarvam's max 10 dictionaries per account)
+        and updates it with our Indian fintech, quick-commerce, and metro terms.
+        """
+        if not self.is_configured:
+            return {"dictionary_id": None, "synced": False, "error": "SARVAM_API_KEY not configured"}
+
+        if self._pronunciation_dict_id and not force_sync:
+            return {
+                "dictionary_id": self._pronunciation_dict_id,
+                "synced": True,
+                "cached": True,
+                "entries_count": sum(len(v) for v in KANJOOS_PRONUNCIATION_DICTIONARY["pronunciations"].values()),
+            }
+
+        async with self._pron_lock:
+            if self._pronunciation_dict_id and not force_sync:
+                return {"dictionary_id": self._pronunciation_dict_id, "synced": True, "cached": True}
+
+            sdk = self._sdk()
+            payload_bytes = json.dumps(KANJOOS_PRONUNCIATION_DICTIONARY, ensure_ascii=False).encode("utf-8")
+            file_tuple = ("kanjoos_pronunciations.json", payload_bytes, "application/json")
+
+            try:
+                existing_list = await sdk.pronunciation_dictionary.list()
+                existing_ids = list(getattr(existing_list, "dictionary_ids", None) or [])
+                if not existing_ids and hasattr(existing_list, "dictionaries"):
+                    existing_ids = [
+                        getattr(d, "dictionary_id", d) if not isinstance(d, str) else d
+                        for d in (existing_list.dictionaries or [])
+                    ]
+                if existing_ids:
+                    dict_id = existing_ids[0]
+                    await sdk.pronunciation_dictionary.update(dict_id=dict_id, file=file_tuple)
+                    self._pronunciation_dict_id = dict_id
+                    return {
+                        "dictionary_id": dict_id,
+                        "synced": True,
+                        "action": "updated",
+                        "entries_count": sum(len(v) for v in KANJOOS_PRONUNCIATION_DICTIONARY["pronunciations"].values()),
+                    }
+
+                created = await sdk.pronunciation_dictionary.create(file=file_tuple)
+                self._pronunciation_dict_id = created.dictionary_id
+                return {
+                    "dictionary_id": created.dictionary_id,
+                    "synced": True,
+                    "action": "created",
+                    "entries_count": sum(len(v) for v in KANJOOS_PRONUNCIATION_DICTIONARY["pronunciations"].values()),
+                }
+            except Exception as exc:
+                return {"dictionary_id": self._pronunciation_dict_id, "synced": False, "error": str(exc)}
+
+    async def get_pronunciation_dictionary_info(self) -> dict[str, Any]:
+        ensured = await self.ensure_pronunciation_dictionary(force_sync=False)
+        return {
+            **ensured,
+            "pronunciations": KANJOOS_PRONUNCIATION_DICTIONARY["pronunciations"],
+        }
+
     # ── 1. Chat & Agent Reasoning (sarvam-105b / sarvam-105b-conversations) ──
 
     async def chat_complete(
@@ -113,6 +200,7 @@ class SarvamGateway:
         model: str = "sarvam-105b",
         reasoning_effort: str | None = "none",
         tools: list[dict[str, Any]] | None = None,
+        response_format: dict[str, Any] | None = None,
         temperature: float = 0.2,
         max_tokens: int = 1200,
         timeout: float = 30.0,
@@ -130,6 +218,8 @@ class SarvamGateway:
             payload["reasoning_effort"] = reasoning_effort
         if tools:
             payload["tools"] = tools
+        if response_format:
+            payload["response_format"] = response_format
 
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
@@ -161,6 +251,7 @@ class SarvamGateway:
             messages,
             model=model,
             reasoning_effort=reasoning_effort,
+            response_format={"type": "json_object"},
             temperature=0.1,
             max_tokens=max_tokens,
         )
@@ -256,7 +347,7 @@ class SarvamGateway:
             "raw_answers": answers,
         }
 
-    # ── 3. Speech-to-Text (saaras:v4) ────────────────────────────────────────
+    # ── 3. Speech-to-Text (saaras:v4) + Real-Time Dictate Streaming ──────────
 
     async def speech_to_text(
         self,
@@ -294,7 +385,31 @@ class SarvamGateway:
             "model": "saaras:v4",
         }
 
-    # ── 4. Text-to-Speech (bulbul:v3 / bulbul:v4-flash) ──────────────────────
+    def open_dictate_stream(
+        self,
+        *,
+        language_code: str = "auto",
+        mode: str = "codemix",
+        sample_rate: str = "16000",
+    ):
+        """Return an async context manager for Sarvam `dictate_streaming` WebSocket."""
+        sdk = self._sdk()
+        return sdk.dictate_streaming.connect(
+            language_code=normalize_dictate_language(language_code),
+            mode=mode if mode in {"transcribe", "verbatim", "translit", "codemix"} else "codemix",
+            encoding="linear16",
+            sample_rate=sample_rate,
+            endpointing="vad",
+            stream_type="fast",
+        )
+
+    # ── 4. Text-to-Speech (REST + HTTP Stream + WebSocket Stream + Dict ID) ──
+
+    async def _resolve_dict_id(self, use_pronunciation_dict: bool) -> str | None:
+        if not use_pronunciation_dict:
+            return None
+        info = await self.ensure_pronunciation_dictionary(force_sync=False)
+        return info.get("dictionary_id")
 
     async def text_to_speech(
         self,
@@ -303,49 +418,155 @@ class SarvamGateway:
         language_code: str = "hi-IN",
         persona: str = "witty_friend",
         pace: float = 1.05,
+        use_pronunciation_dict: bool = True,
         timeout: float = 25.0,
     ) -> dict[str, Any]:
         if not self.is_configured:
             raise RuntimeError("SARVAM_API_KEY is not configured")
 
         trimmed = text.strip()[:2400]
-        model, speaker, effective_lang, fallback_used = resolve_tts_config(language_code, persona)
-        cache_key = hashlib.sha256(f"{model}|{speaker}|{effective_lang}|{pace}|{trimmed}".encode()).hexdigest()
+        model, speaker, effective_lang, fallback_used = resolve_tts_config(language_code, persona, prefer_v4_flash=True)
+        dict_id = await self._resolve_dict_id(use_pronunciation_dict)
+
+        cache_key = hashlib.sha256(f"{model}|{speaker}|{effective_lang}|{pace}|{dict_id}|{trimmed}".encode()).hexdigest()
         cached = self._tts_cache.get(cache_key)
         if cached:
             return {**cached, "cached": True}
 
-        payload: dict[str, Any] = {
+        sdk = self._sdk()
+        kwargs: dict[str, Any] = {
             "text": trimmed,
-            "target_language_code": effective_lang,
+            "language_code": effective_lang,
             "model": model,
             "speaker": speaker,
         }
+        if dict_id:
+            kwargs["dict_id"] = dict_id
         if model == "bulbul:v3":
-            payload["pace"] = pace
+            kwargs["pace"] = pace
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/text-to-speech",
-                headers=self._subkey_headers(json_body=True),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        try:
+            resp = await sdk.text_to_speech.convert(**kwargs)
+            audio_b64 = resp.audios[0]
+            req_id = getattr(resp, "request_id", None)
+        except Exception:
+            # Graceful fallback to universal bulbul:v3 if a specific v4 speaker/lang combo rejects
+            fb_model, fb_speaker, fb_lang, fb_used = resolve_tts_config(language_code, persona, prefer_v4_flash=False)
+            fb_kwargs: dict[str, Any] = {
+                "text": trimmed,
+                "language_code": fb_lang,
+                "model": fb_model,
+                "speaker": fb_speaker,
+                "pace": pace,
+            }
+            if dict_id:
+                fb_kwargs["dict_id"] = dict_id
+            resp = await sdk.text_to_speech.convert(**fb_kwargs)
+            audio_b64 = resp.audios[0]
+            req_id = getattr(resp, "request_id", None)
+            model, speaker, effective_lang, fallback_used = fb_model, fb_speaker, fb_lang, fb_used
 
-        audio_b64 = data["audios"][0]
         result = {
             "audio_base64": audio_b64,
             "mime_type": "audio/wav",
             "model": model,
             "speaker": speaker,
             "language_code": effective_lang,
+            "dictionary_id": dict_id,
             "fallback_language_used": fallback_used,
-            "request_id": data.get("request_id"),
+            "request_id": req_id,
             "cached": False,
         }
         self._tts_cache.set(cache_key, result)
         return result
+
+    async def text_to_speech_stream_chunks(
+        self,
+        text: str,
+        *,
+        language_code: str = "hi-IN",
+        persona: str = "witty_friend",
+        use_pronunciation_dict: bool = True,
+    ) -> AsyncIterator[bytes]:
+        """Yield low-latency MP3 audio chunks via Sarvam `text_to_speech.convert_stream`."""
+        trimmed = text.strip()[:3400]
+        model, speaker, effective_lang, _ = resolve_tts_config(language_code, persona, prefer_v4_flash=True)
+        dict_id = await self._resolve_dict_id(use_pronunciation_dict)
+        sdk = self._sdk()
+
+        kwargs: dict[str, Any] = {
+            "text": trimmed,
+            "language_code": effective_lang,
+            "speaker": speaker,
+            "model": model,
+            "output_audio_codec": "mp3",
+            "output_audio_bitrate": "128k",
+        }
+        if dict_id:
+            kwargs["dict_id"] = dict_id
+
+        try:
+            async for chunk in sdk.text_to_speech.convert_stream(**kwargs):
+                if chunk:
+                    yield chunk
+        except Exception:
+            fb_model, fb_speaker, fb_lang, _ = resolve_tts_config(language_code, persona, prefer_v4_flash=False)
+            fb_kwargs: dict[str, Any] = {
+                "text": trimmed,
+                "language_code": fb_lang,
+                "speaker": fb_speaker,
+                "model": fb_model,
+                "output_audio_codec": "mp3",
+                "output_audio_bitrate": "128k",
+            }
+            if dict_id:
+                fb_kwargs["dict_id"] = dict_id
+            async for chunk in sdk.text_to_speech.convert_stream(**fb_kwargs):
+                if chunk:
+                    yield chunk
+
+    async def text_to_speech_ws_chunks(
+        self,
+        text: str,
+        *,
+        language_code: str = "hi-IN",
+        persona: str = "witty_friend",
+        use_pronunciation_dict: bool = True,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Stream real-time TTS audio chunks over Sarvam WebSocket (`text_to_speech_streaming`)."""
+        trimmed = text.strip()[:3400]
+        model, speaker, effective_lang, _ = resolve_tts_config(language_code, persona, prefer_v4_flash=True)
+        dict_id = await self._resolve_dict_id(use_pronunciation_dict)
+        sdk = self._sdk()
+
+        async with sdk.text_to_speech_streaming.connect(model=model, send_completion_event="true") as ws:
+            await ws.configure(
+                target_language_code=effective_lang,
+                speaker=speaker,
+                output_audio_codec="mp3",
+                output_audio_bitrate="128k",
+                dict_id=dict_id,
+            )
+            await ws.convert(trimmed)
+            await ws.flush()
+            while True:
+                msg = await ws.recv()
+                msg_type = getattr(msg, "type", "")
+                if msg_type == "audio" and getattr(msg, "data", None):
+                    yield {
+                        "type": "audio",
+                        "audio_base64": msg.data.audio,
+                        "mime_type": "audio/mpeg",
+                        "model": model,
+                        "speaker": speaker,
+                        "dictionary_id": dict_id,
+                    }
+                elif msg_type == "event":
+                    yield {"type": "complete", "model": model, "speaker": speaker, "dictionary_id": dict_id}
+                    break
+                elif msg_type == "error":
+                    yield {"type": "error", "detail": str(getattr(msg, "data", msg))}
+                    break
 
     # ── 5. Translation (mayura:v1 & sarvam-translate:v1) ─────────────────────
 

@@ -1,4 +1,6 @@
-"""Language catalog (22 Indian languages + English) and verified Bulbul speaker mappings."""
+"""Language catalog (22 Indian languages + English), Bulbul v4-flash/v3 personas,
+and custom Indian Fintech Pronunciation Dictionary for Sarvam TTS.
+"""
 
 from __future__ import annotations
 
@@ -46,7 +48,50 @@ SUPPORTED_LANGUAGES: list[dict] = [
 
 LANGUAGE_MAP = {lang["code"]: lang for lang in SUPPORTED_LANGUAGES}
 
-# Verified Bulbul v3 universal speakers + Bulbul v4-flash persona overrides
+# Custom Indian Fintech, Quick-Commerce & Transit Pronunciation Dictionary
+# Uploaded once to Sarvam Pronunciation Dictionary API and reused across Bulbul v4-flash/v3 calls.
+KANJOOS_PRONUNCIATION_DICTIONARY: dict[str, dict[str, dict[str, str]]] = {
+    "pronunciations": {
+        "en-IN": {
+            "Kanjoos-e-Azam": "Kan-joos eh Aa-zam",
+            "Udhaar": "Oo-dhaar",
+            "Munim-ji": "Moo-neem jee",
+            "UPI": "U P I",
+            "DMRC": "D M R C",
+            "HMRL": "H M R L",
+            "BKC": "B K C",
+            "HITEC": "High-tech",
+            "Blinkit": "Blink-it",
+            "Zepto": "Zep-toh",
+            "Instamart": "In-sta-mart",
+            "Indiranagar": "In-di-raa-na-gar",
+            "Koramangala": "Ko-ra-man-ga-la",
+            "Hauz Khas": "Hauz Khaas",
+            "Ameerpet": "A-meer-pet",
+        },
+        "hi-IN": {
+            "Kanjoos-e-Azam": "कंजूस ए आज़म",
+            "Udhaar": "उधार",
+            "Munim-ji": "मुनीम जी",
+            "UPI": "यू पी आई",
+            "DMRC": "डी एम आर सी",
+            "HMRL": "एच एम आर एल",
+            "BKC": "बी के सी",
+            "HITEC": "हाई टेक",
+            "Blinkit": "ब्लिंकइट",
+            "Zepto": "ज़ेप्टो",
+            "Instamart": "इंस्टामार्ट",
+            "Zomato": "ज़ोमैटो",
+            "Swiggy": "स्विगी",
+            "Indiranagar": "इंदिरानगर",
+            "Koramangala": "कोरमंगला",
+            "Hauz Khas": "हौज़ खास",
+            "Ameerpet": "अमीरपेट",
+        },
+    }
+}
+
+# Verified Bulbul v4-flash persona speakers (sub-250ms TTFA) + universal Bulbul v3 fallback
 PERSONA_SPEAKER_CONFIG = {
     "strict_parent": {
         "label": "Strict Desi Parent / Munim-ji",
@@ -54,10 +99,16 @@ PERSONA_SPEAKER_CONFIG = {
         "sample_en": "Beta, 380 rupees for one burger when dal-chawal is waiting at home? Was that really necessary?",
         "sample_hi": "Beta, 380 rupaye ka burger jab ghar par dal-chawal rakha hai? Kya yeh sach mein zaroori tha?",
         "bulbul_v3_speaker": "roopa",
-        "v4_overrides": {
-            "hi-IN": "ashutosh_hi_conversational",
+        "v4_speakers": {
+            "hi-IN": "roopa_hi_conversational",
             "en-IN": "roopa_en_conversational",
             "bn-IN": "roopa_bn_conversational",
+            "kn-IN": "chaitra_kn_conversation",
+            "mr-IN": "ishita_mr_conversational",
+            "gu-IN": "pooja_gu_conversational",
+            "pa-IN": "anand_pa_conversation",
+            "ta-IN": "gokul_ta_narration",
+            "te-IN": "kavitha_te_conversation",
             "as-IN": "kangkana_as_conversational",
         },
         "system_tone": (
@@ -72,10 +123,16 @@ PERSONA_SPEAKER_CONFIG = {
         "sample_en": "11:45 PM Blinkit order for chips and soda plus 45 rupees rain surge... bro, was that really necessary?",
         "sample_hi": "Raat ke gyarah baje Blinkit se chips, cold drink aur 45 rupaye handling fee... bhai, was that really necessary?",
         "bulbul_v3_speaker": "shubh",
-        "v4_overrides": {
+        "v4_speakers": {
             "hi-IN": "aayan_hi_conversational",
-            "en-IN": "aparna_en_companion",
+            "en-IN": "shubh_enhi_companion",
             "bn-IN": "arnab_bn_conversation",
+            "kn-IN": "chetan_kn_conversation",
+            "mr-IN": "nilesh_mr_conversation",
+            "gu-IN": "bhavik_gu_conversation",
+            "pa-IN": "anand_pa_conversation",
+            "ta-IN": "vijay_ta_narration",
+            "te-IN": "tarun_te_narration",
             "as-IN": "mouchumi_as_conversational",
         },
         "system_tone": (
@@ -89,10 +146,16 @@ PERSONA_SPEAKER_CONFIG = {
         "sample_en": "You have 340 rupees safe to spend today. Taking the Purple Line metro saves 170 rupees in just six extra minutes.",
         "sample_hi": "Aaj aapka safe-to-spend budget 340 rupaye hai. Metro lene se sirf 6 minute extra mein 170 rupaye bach jayenge.",
         "bulbul_v3_speaker": "priya",
-        "v4_overrides": {
+        "v4_speakers": {
             "hi-IN": "kabir_hi_conversational",
-            "en-IN": "dev_en_conversational",
+            "en-IN": "simran_enhi_banking_expressive",
             "bn-IN": "roopa_bn_conversational",
+            "kn-IN": "chaitra_kn_conversation",
+            "mr-IN": "ishita_mr_conversational",
+            "gu-IN": "pooja_gu_customer",
+            "pa-IN": "jaspal_pa_banking",
+            "ta-IN": "gokul_ta_narration",
+            "te-IN": "pooja_te_conversation",
             "as-IN": "kangkana_as_conversational",
         },
         "system_tone": (
@@ -103,13 +166,30 @@ PERSONA_SPEAKER_CONFIG = {
 }
 
 
-def resolve_tts_config(language_code: str, persona: str) -> tuple[str, str, str, bool]:
+def resolve_tts_config(
+    language_code: str,
+    persona: str,
+    *,
+    prefer_v4_flash: bool = True,
+) -> tuple[str, str, str, bool]:
     """Return (model, speaker, effective_lang, fallback_used) for Bulbul TTS."""
     cfg = PERSONA_SPEAKER_CONFIG.get(persona, PERSONA_SPEAKER_CONFIG["witty_friend"])
-    if language_code == "as-IN":
-        return ("bulbul:v4-flash", cfg["v4_overrides"].get("as-IN", "kangkana_as_conversational"), "as-IN", False)
+    v4_map = cfg.get("v4_speakers", {})
+
+    if prefer_v4_flash and language_code in v4_map:
+        return ("bulbul:v4-flash", v4_map[language_code], language_code, False)
     if language_code in CORE_TTS_LANGUAGES:
-        # bulbul:v3 handles all 11 core languages cleanly with consistent persona speakers
         return ("bulbul:v3", cfg["bulbul_v3_speaker"], language_code, False)
     # Extended Indic languages gracefully fall back to hi-IN voice while preserving native text in UI
+    if prefer_v4_flash and "hi-IN" in v4_map:
+        return ("bulbul:v4-flash", v4_map["hi-IN"], "hi-IN", True)
     return ("bulbul:v3", cfg["bulbul_v3_speaker"], "hi-IN", True)
+
+
+def normalize_dictate_language(language_code: str | None) -> str:
+    """Map user language code to valid `dictate_streaming` language code."""
+    if not language_code or language_code == "unknown":
+        return "auto"
+    if language_code == "od-IN":
+        return "or-IN"
+    return language_code

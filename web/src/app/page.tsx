@@ -22,8 +22,8 @@ import CaptureBar from "@/components/CaptureBar";
 import FoodMCPPanel from "@/components/FoodMCPPanel";
 import TransitAnalyzerPanel from "@/components/TransitAnalyzerPanel";
 import VoiceCoachPanel from "@/components/VoiceCoachPanel";
-import { api, getStoredToken, setStoredToken } from "@/lib/api";
-import { CATEGORY_LABELS, formatINR, playBase64Audio, registerServiceWorker } from "@/lib/platform";
+import { api, API_BASE, getStoredToken, setStoredToken } from "@/lib/api";
+import { CATEGORY_LABELS, formatINR, playBase64Audio, playStreamingTTS, registerServiceWorker } from "@/lib/platform";
 import type { DashboardSummary, Expense, Nudge, UserProfile } from "@/types/api";
 
 type TabId = "home" | "buckets" | "food" | "commute" | "coach";
@@ -80,8 +80,12 @@ export default function KanjoosApp() {
     setPlayingNudgeId(nudge.id);
     try {
       const text = nudge.message_localized || nudge.message;
-      const audio = await api.tts(text, user.preferred_language, user.persona);
-      await playBase64Audio(audio.audio_base64, audio.mime_type);
+      try {
+        await playStreamingTTS(API_BASE, text, user.preferred_language, user.persona);
+      } catch {
+        const audio = await api.tts(text, user.preferred_language, user.persona);
+        await playBase64Audio(audio.audio_base64, audio.mime_type);
+      }
     } catch (e) {
       flashToast(`Voice playback failed: ${(e as Error).message}`);
     } finally {

@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, FileText, Mic, Send, Square, Sparkles } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatINR } from "@/lib/platform";
+import { Camera, FileText, Mic, Radio, Send, Square, Sparkles } from "lucide-react";
+import { api, API_BASE } from "@/lib/api";
+import { float32ToPcm16, formatINR } from "@/lib/platform";
 import type { UserProfile } from "@/types/api";
 
 interface Props {
@@ -19,6 +19,7 @@ const SAMPLE_PROMPTS = [
 
 export default function CaptureBar({ user, onExpenseAdded }: Props) {
   const [mode, setMode] = useState<"quick" | "sms">("quick");
+  const [liveDictateMode, setLiveDictateMode] = useState(true);
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -28,6 +29,10 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dictateWsRef = useRef<WebSocket | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const finalBufferRef = useRef<string>("");
 
   async function handleTextSubmit(inputStr?: string) {
     const val = (inputStr ?? text).trim();
@@ -54,14 +59,100 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
     }
   }
 
+  function stopLiveDictation() {
+    setRecording(false);
+    if (dictateWsRef.current && dictateWsRef.current.readyState === WebSocket.OPEN) {
+      dictateWsRef.current.send(JSON.stringify({ type: "end" }));
+    }
+    audioCtxRef.current?.close().catch(() => {});
+    audioCtxRef.current = null;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }
+
   async function toggleVoiceRecording() {
     if (recording) {
-      mediaRecorderRef.current?.stop();
-      setRecording(false);
+      if (dictateWsRef.current) {
+        stopLiveDictation();
+      } else {
+        mediaRecorderRef.current?.stop();
+        setRecording(false);
+      }
       return;
     }
     setError(null);
     setFeedback(null);
+
+    if (liveDictateMode) {
+      try {
+        const wsBase = API_BASE.replace(/^http/, "ws");
+        const lang = encodeURIComponent(user.preferred_language || "auto");
+        const speechMode = user.speech_style === "codemix" ? "codemix" : "transcribe";
+        const ws = new WebSocket(`${wsBase}/api/sarvam/ws/dictate?language_code=${lang}&mode=${speechMode}`);
+        dictateWsRef.current = ws;
+        finalBufferRef.current = "";
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = stream;
+        const audioCtx = new AudioContext();
+        audioCtxRef.current = audioCtx;
+
+        ws.onopen = () => {
+          setRecording(true);
+          setBusy("🔴 Live Sarvam Dictate Streaming — speak naturally, words appear live...");
+          const source = audioCtx.createMediaStreamSource(stream);
+          const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+          processor.onaudioprocess = (ev) => {
+            if (ws.readyState !== WebSocket.OPEN) return;
+            const pcm16 = float32ToPcm16(ev.inputBuffer.getChannelData(0), audioCtx.sampleRate, 16000);
+            ws.send(pcm16.buffer);
+          };
+          source.connect(processor);
+          processor.connect(audioCtx.destination);
+        };
+
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data as string);
+            if (msg.event === "transcript.partial" && msg.text) {
+              setText(`${finalBufferRef.current} ${msg.text}`.trim());
+            } else if ((msg.event === "transcript.final" || msg.event === "dictation.final") && msg.text) {
+              finalBufferRef.current = `${finalBufferRef.current} ${msg.text}`.trim();
+              setText(finalBufferRef.current);
+            } else if (msg.event === "output.final") {
+              const finalText = (msg.text || finalBufferRef.current).trim();
+              setText(finalText);
+              setBusy(null);
+              if (finalText) {
+                setFeedback(`Live Dictated via Sarvam Dictate Streaming! Review or hit Log.`);
+              }
+            } else if (msg.event === "error") {
+              setError(`Live Dictate error: ${msg.detail}`);
+              stopLiveDictation();
+              setBusy(null);
+            }
+          } catch {}
+        };
+
+        ws.onerror = () => {
+          setError("Live Dictate WebSocket unavailable — toggle to Batch Saaras V4 or check backend.");
+          stopLiveDictation();
+          setBusy(null);
+        };
+
+        ws.onclose = () => {
+          dictateWsRef.current = null;
+          setRecording(false);
+          setBusy(null);
+        };
+        return;
+      } catch (e) {
+        setError(`Mic / Live Dictate error: ${(e as Error).message}`);
+        stopLiveDictation();
+        return;
+      }
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
@@ -120,6 +211,18 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
           <span className="text-sm font-extrabold text-[#122620]">Zero-Friction Multi-Modal Capture</span>
         </div>
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setLiveDictateMode(!liveDictateMode)}
+            title="Toggle Sarvam Real-Time Dictate Streaming WebSocket vs Batch Saaras V4"
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer flex items-center gap-1 border ${
+              liveDictateMode
+                ? "bg-orange-50 text-[#EA580C] border-orange-200"
+                : "bg-[#FAF7F2] text-[#6B655E] border-[#EAE2D6]"
+            }`}
+          >
+            <Radio className="w-3 h-3" /> {liveDictateMode ? "Live Stream" : "Batch STT"}
+          </button>
           <button
             type="button"
             onClick={() => setMode("quick")}
