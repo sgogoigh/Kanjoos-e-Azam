@@ -1,0 +1,262 @@
+"""1-Click Realistic Indian Demo Persona Seeder for instant evaluation and testing."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.models import (
+    BulkGroceryItem,
+    CommuteLog,
+    Expense,
+    ExpenseLineItem,
+    GoalJar,
+    MCPConnection,
+    Nudge,
+    RecurringBill,
+    UdhaarSplit,
+    User,
+)
+
+
+def seed_realistic_indian_data(db: Session, user: User) -> None:
+    """Populate realistic multi-day Indian UPI/Zomato/Blinkit/Metro/Udhaar data for a user."""
+    if db.query(Expense).filter(Expense.user_id == user.id).count() > 0:
+        return
+
+    now = datetime.now(timezone.utc)
+    settings = get_settings()
+
+    # 1. MCP connections (default Sandbox, ready to switch to Live OAuth anytime)
+    if db.query(MCPConnection).filter(MCPConnection.user_id == user.id).count() == 0:
+        db.add_all(
+            [
+                MCPConnection(user_id=user.id, provider="zomato", mode="sandbox", server_url=settings.zomato_mcp_url, oauth_connected=False),
+                MCPConnection(user_id=user.id, provider="swiggy", mode="sandbox", server_url=settings.swiggy_mcp_url, oauth_connected=False),
+                MCPConnection(user_id=user.id, provider="instamart", mode="sandbox", server_url=settings.swiggy_instamart_mcp_url, oauth_connected=False),
+            ]
+        )
+
+    # 2. Goal Jars
+    db.add_all(
+        [
+            GoalJar(user_id=user.id, title="Goa Friends Trip", icon="palmtree", target_amount=15000.0, current_saved=4250.0, target_date="2027-03-15"),
+            GoalJar(user_id=user.id, title="Noise-Canceling Headphones", icon="headphones", target_amount=6500.0, current_saved=2100.0, target_date="2027-02-20"),
+            GoalJar(user_id=user.id, title="Emergency Cushion", icon="shield", target_amount=50000.0, current_saved=18500.0),
+        ]
+    )
+
+    # 3. Recurring Fixed Bills
+    db.add_all(
+        [
+            RecurringBill(user_id=user.id, name="PG / Flat Rent", amount=14500.0, category="bills", billing_day=1),
+            RecurringBill(user_id=user.id, name="ACT Fibernet Wi-Fi", amount=999.0, category="bills", billing_day=5),
+            RecurringBill(user_id=user.id, name="Spotify + YouTube Premium", amount=299.0, category="bills", billing_day=12),
+            RecurringBill(user_id=user.id, name="Cult.fit Pass", amount=1499.0, category="health", billing_day=18),
+        ]
+    )
+
+    # 4. Realistic Expenses across last few days + today
+    e_blinkit = Expense(
+        user_id=user.id,
+        merchant="Blinkit",
+        description="Mixed milk, eggs + midnight Lay's & Coke + handling fee",
+        amount=384.0,
+        user_share_amount=384.0,
+        category="quick_commerce",
+        intent_tier="impulse",
+        impulse_score=0.84,
+        prism_confidence=0.92,
+        source_modality="receipt",
+        convenience_fee_total=45.0,
+        triage_status="pending",
+        occurred_at=now - timedelta(hours=3),
+    )
+    e_blinkit.line_items = [
+        ExpenseLineItem(item_name="Amul Taaza Milk 1L", quantity=1, price=68.0, item_tier="need"),
+        ExpenseLineItem(item_name="Farm Fresh Eggs (6 pc)", quantity=1, price=62.0, item_tier="need"),
+        ExpenseLineItem(item_name="Lay's Magic Masala Party Pack", quantity=1, price=50.0, item_tier="impulse"),
+        ExpenseLineItem(item_name="Ben & Jerry's Mini Cup", quantity=1, price=119.0, item_tier="impulse"),
+        ExpenseLineItem(item_name="Coke Zero Can", quantity=1, price=40.0, item_tier="impulse"),
+        ExpenseLineItem(item_name="Handling + Late-Night Surge Fee", quantity=1, price=45.0, item_tier="fee"),
+    ]
+
+    e_auto = Expense(
+        user_id=user.id,
+        merchant="Uber Auto",
+        description="Indiranagar to Majestic morning commute",
+        amount=210.0,
+        user_share_amount=210.0,
+        category="commute",
+        intent_tier="want",
+        impulse_score=0.45,
+        source_modality="voice",
+        triage_status="pending",
+        occurred_at=now - timedelta(hours=5),
+    )
+
+    e_chai = Expense(
+        user_id=user.id,
+        merchant="Chai Point Tapri",
+        description="Morning ginger chai + bun maska",
+        amount=55.0,
+        user_share_amount=55.0,
+        category="dining",
+        intent_tier="want",
+        impulse_score=0.18,
+        source_modality="voice",
+        triage_status="worth_it",
+        occurred_at=now - timedelta(hours=6),
+    )
+
+    e_zomato = Expense(
+        user_id=user.id,
+        merchant="Zomato — Meghana Foods",
+        description="Boneless Chicken Biryani + ₹85 delivery & packaging",
+        amount=420.0,
+        user_share_amount=420.0,
+        category="food_delivery",
+        intent_tier="want",
+        impulse_score=0.68,
+        source_modality="receipt",
+        convenience_fee_total=85.0,
+        triage_status="pending",
+        occurred_at=now - timedelta(days=1, hours=2),
+    )
+
+    e_dinner_split = Expense(
+        user_id=user.id,
+        merchant="Toit Brewpub Dinner (Split 4 Ways)",
+        description="Paid full UPI bill ₹2400 — my share ₹600",
+        amount=2400.0,
+        user_share_amount=600.0,
+        category="dining",
+        intent_tier="want",
+        impulse_score=0.25,
+        source_modality="voice",
+        is_split=True,
+        triage_status="worth_it",
+        occurred_at=now - timedelta(days=2),
+    )
+
+    e_zepto = Expense(
+        user_id=user.id,
+        merchant="Zepto",
+        description="11:45 PM Doritos + Thums Up + Rain Surge ₹48",
+        amount=228.0,
+        user_share_amount=228.0,
+        category="quick_commerce",
+        intent_tier="impulse",
+        impulse_score=0.95,
+        prism_confidence=0.96,
+        source_modality="sms",
+        convenience_fee_total=48.0,
+        triage_status="regret",
+        occurred_at=now - timedelta(days=2, hours=5),
+    )
+
+    e_metro = Expense(
+        user_id=user.id,
+        merchant="Namma Metro Purple Line",
+        description="Indiranagar to MG Road smart card tap",
+        amount=30.0,
+        user_share_amount=30.0,
+        category="commute",
+        intent_tier="need",
+        impulse_score=0.02,
+        source_modality="manual",
+        triage_status="worth_it",
+        occurred_at=now - timedelta(days=3),
+    )
+
+    e_groceries = Expense(
+        user_id=user.id,
+        merchant="Local Kirana & Sabzi Mandi",
+        description="Weekly veggies, atta, dal, curd",
+        amount=640.0,
+        user_share_amount=640.0,
+        category="groceries",
+        intent_tier="need",
+        impulse_score=0.05,
+        source_modality="manual",
+        triage_status="worth_it",
+        occurred_at=now - timedelta(days=4),
+    )
+
+    db.add_all([e_blinkit, e_auto, e_chai, e_zomato, e_dinner_split, e_zepto, e_metro, e_groceries])
+    db.flush()
+
+    # 5. Friend Udhaar splits linked to group dinner
+    db.add_all(
+        [
+            UdhaarSplit(user_id=user.id, expense_id=e_dinner_split.id, friend_name="Rahul", amount_owed=600.0, status="pending"),
+            UdhaarSplit(user_id=user.id, expense_id=e_dinner_split.id, friend_name="Priya", amount_owed=600.0, status="pending"),
+            UdhaarSplit(user_id=user.id, expense_id=e_dinner_split.id, friend_name="Amit", amount_owed=600.0, status="settled"),
+        ]
+    )
+
+    # 6. Commute log & active smart nudges
+    db.add(
+        CommuteLog(
+            expense_id=e_auto.id,
+            user_id=user.id,
+            city=user.city or "Bengaluru",
+            origin="Indiranagar",
+            destination="Majestic",
+            mode_taken="auto",
+            actual_fare=210.0,
+            actual_duration_mins=30,
+            recommended_mode="Namma Metro (Purple Line)",
+            recommended_fare=30.0,
+            recommended_duration_mins=24,
+            potential_savings_inr=180.0,
+            verdict="transit_wins",
+        )
+    )
+
+    db.add_all(
+        [
+            Nudge(
+                user_id=user.id,
+                expense_id=e_blinkit.id,
+                nudge_type="quick_comm_impulse",
+                title="Blinkit Mixed Cart — Was that really necessary?",
+                message="₹209 of snacks + ₹45 surge fee slipped in alongside ₹130 of milk & eggs! Split essentials from junk or move staples to your Weekly Bulk List.",
+                message_localized="Bhai, doodh-anda ₹130 ka tha, par saath mein ₹209 snacks aur ₹45 surge fee! Was that really necessary?",
+                potential_savings_inr=254.0,
+                status="pending",
+            ),
+            Nudge(
+                user_id=user.id,
+                expense_id=e_auto.id,
+                nudge_type="commute_metro",
+                title="Purple Line Metro saves ₹180 AND 6 mins!",
+                message="Indiranagar to Majestic via Namma Metro Purple Line costs just ₹30 vs your ₹210 Uber Auto — switch 3x/week to save ₹2,160/month!",
+                message_localized="Indiranagar se Majestic Purple Line Metro sirf ₹30 mein aur 6 minute tez! Agli baar metro pakdo, ₹180 seedha Goa Jar mein!",
+                potential_savings_inr=180.0,
+                status="pending",
+            ),
+            Nudge(
+                user_id=user.id,
+                expense_id=e_zomato.id,
+                nudge_type="food_mcp_alt",
+                title="Cheaper 4.3★ Biryani Swap Found (Save ₹190)",
+                message="Next time you crave Biryani, Nagarjuna Chimney Express (4.3★) delivers for ₹229 landed vs ₹420 — or cook a 15-min one-pot version for ₹85!",
+                message_localized="Agli baar Biryani crave ho toh Nagarjuna Express (4.3★) ₹229 landed mein mil rahi hai — ya 15-min recipe try karo ₹85 mein!",
+                potential_savings_inr=190.0,
+                status="pending",
+            ),
+        ]
+    )
+
+    db.add_all(
+        [
+            BulkGroceryItem(user_id=user.id, item_name="Amul Milk 1L Pack (Weekly)", estimated_price=340.0, added_from_merchant="Blinkit"),
+            BulkGroceryItem(user_id=user.id, item_name="Eggs 12-pc Tray", estimated_price=96.0, added_from_merchant="Blinkit"),
+        ]
+    )
+    user.total_claimed_savings = 1140.0
+    user.kanjoos_xp = 365
+    user.streak_days = 5
+    db.commit()

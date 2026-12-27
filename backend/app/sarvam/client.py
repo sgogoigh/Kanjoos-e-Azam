@@ -1,0 +1,493 @@
+"""Unified async Sarvam AI Gateway wrapping all verified Sarvam endpoints."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import json
+import re
+from collections import OrderedDict
+from typing import Any
+import httpx
+
+from app.config import get_settings
+from app.sarvam.languages import MAYURA_LANGUAGES, resolve_tts_config
+
+
+class _LRUCache:
+    def __init__(self, maxsize: int = 128) -> None:
+        self._data: OrderedDict[str, Any] = OrderedDict()
+        self._maxsize = maxsize
+
+    def get(self, key: str) -> Any | None:
+        if key not in self._data:
+            return None
+        self._data.move_to_end(key)
+        return self._data[key]
+
+    def set(self, key: str, value: Any) -> None:
+        self._data[key] = value
+        self._data.move_to_end(key)
+        while len(self._data) > self._maxsize:
+            self._data.popitem(last=False)
+
+
+RECEIPT_EXTRACTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "merchant_name": {"type": "string"},
+        "transaction_datetime": {"type": "string"},
+        "payment_method": {"type": "string"},
+        "line_items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "item_name": {"type": "string"},
+                    "quantity": {"type": "number"},
+                    "price": {"type": "number"},
+                },
+            },
+        },
+        "delivery_fee": {"type": "number"},
+        "platform_or_handling_fee": {"type": "number"},
+        "packaging_fee": {"type": "number"},
+        "tax_amount": {"type": "number"},
+        "discount_amount": {"type": "number"},
+        "grand_total": {"type": "number"},
+    },
+    "required": ["merchant_name", "grand_total"],
+}
+
+
+def strip_json_fences(raw: str) -> str:
+    text = (raw or "").strip()
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+    if fence:
+        return fence.group(1).strip()
+    return text
+
+
+class SarvamGateway:
+    """Async client for all 100% Sarvam AI models used in Kanjoos-e-Azam."""
+
+    def __init__(self) -> None:
+        self._tts_cache = _LRUCache(maxsize=128)
+        self._translate_cache = _LRUCache(maxsize=256)
+
+    @property
+    def _api_key(self) -> str:
+        return get_settings().sarvam_api_key
+
+    @property
+    def _base_url(self) -> str:
+        return get_settings().sarvam_base_url.rstrip("/")
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self._api_key)
+
+    def _bearer_headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "KanjoosEAzam/1.0",
+        }
+
+    def _subkey_headers(self, json_body: bool = True) -> dict[str, str]:
+        headers = {
+            "api-subscription-key": self._api_key,
+            "User-Agent": "KanjoosEAzam/1.0",
+        }
+        if json_body:
+            headers["Content-Type"] = "application/json"
+        return headers
+
+    # ── 1. Chat & Agent Reasoning (sarvam-105b / sarvam-105b-conversations) ──
+
+    async def chat_complete(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str = "sarvam-105b",
+        reasoning_effort: str | None = "none",
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float = 0.2,
+        max_tokens: int = 1200,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if model == "sarvam-105b" and reasoning_effort is not None:
+            payload["reasoning_effort"] = reasoning_effort
+        if tools:
+            payload["tools"] = tools
+
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/v2/chat/completions",
+                headers=self._bearer_headers(),
+                json=payload,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        choice = data["choices"][0]["message"]
+        return {
+            "content": (choice.get("content") or "").strip(),
+            "reasoning_content": choice.get("reasoning_content"),
+            "tool_calls": choice.get("tool_calls") or [],
+            "model": data.get("model", model),
+            "usage": data.get("usage", {}),
+        }
+
+    async def chat_json(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str = "sarvam-105b",
+        reasoning_effort: str = "none",
+        max_tokens: int = 1400,
+    ) -> tuple[dict[str, Any] | list[Any], str]:
+        result = await self.chat_complete(
+            messages,
+            model=model,
+            reasoning_effort=reasoning_effort,
+            temperature=0.1,
+            max_tokens=max_tokens,
+        )
+        cleaned = strip_json_fences(result["content"])
+        return json.loads(cleaned), result["model"]
+
+    async def chat_conversational(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        temperature: float = 0.65,
+        max_tokens: int = 280,
+    ) -> dict[str, Any]:
+        return await self.chat_complete(
+            messages,
+            model="sarvam-105b-conversations",
+            reasoning_effort=None,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+
+    # ── 2. Calibrated Zero-Output-Token Decisions (sarvam-prism) ─────────────
+
+    async def prism_classify_expense(
+        self,
+        state_text: str,
+        *,
+        timeout: float = 15.0,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        payload = {
+            "model": "sarvam-prism",
+            "state": state_text,
+            "questions": {
+                "category": {
+                    "type": "choice",
+                    "criteria": {
+                        "food_delivery": "Prepared restaurant meals ordered via Zomato, Swiggy, EatClub, Domino's",
+                        "quick_commerce": "10-minute delivery apps like Blinkit, Zepto, Swiggy Instamart, BigBasket Now",
+                        "groceries": "Essential household groceries, kirana store, fruits, vegetables, milk, staples",
+                        "dining": "Cafes, tea/chai stalls, restaurants, street food, canteen dining in person",
+                        "commute": "Auto rickshaw, cab, Uber, Ola, Rapido, Metro rail, bus, fuel, travel",
+                        "bills": "Rent, PG fees, electricity, Wi-Fi, mobile recharge, OTT subscriptions, EMIs",
+                        "shopping": "Clothes, shoes, electronics, Amazon, Flipkart, Myntra, accessories",
+                        "entertainment": "Movies, concerts, outings, gaming, BookMyShow, bars",
+                        "health": "Pharmacy, medicine, doctor, hospital, diagnostic tests, gym",
+                        "other": "Miscellaneous or uncategorized personal expense",
+                    },
+                },
+                "intent_tier": {
+                    "type": "choice",
+                    "criteria": {
+                        "need": "Essential daily necessity: groceries, medicine, rent, utilities, regular work transit",
+                        "want": "Reasonable planned discretionary spend: social meal, chai, coffee, planned movie",
+                        "impulse": "Unplanned junk snack, late-night craving, avoidable surge/handling fee, or guilt buy",
+                    },
+                },
+                "should_nudge": {
+                    "type": "noul",
+                    "instructions": (
+                        "Should a friendly personal finance buddy gently ask 'Was that really necessary?' "
+                        "Answer yes for junk snacks, late-night quick-commerce, high avoidable delivery/handling fees, "
+                        "or avoidable surge autos; answer no for medicines, rent, staples, or essential needs."
+                    ),
+                },
+            },
+        }
+
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/v2/systemone",
+                headers=self._subkey_headers(json_body=True),
+                json=payload,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        answers = data.get("answers", {})
+        cat = answers.get("category", {})
+        tier = answers.get("intent_tier", {})
+        nudge = answers.get("should_nudge", {})
+        impulse_prob = float(tier.get("probabilities", {}).get("impulse", 0.0))
+        return {
+            "category": cat.get("choice", "other"),
+            "category_confidence": float(cat.get("confidence", 0.0)),
+            "intent_tier": tier.get("choice", "want"),
+            "tier_confidence": float(tier.get("confidence", 0.0)),
+            "impulse_score": round(impulse_prob, 4),
+            "should_nudge_prob": round(float(nudge.get("noul", 0.0)), 4),
+            "model": data.get("model", "sarvam-prism"),
+            "raw_answers": answers,
+        }
+
+    # ── 3. Speech-to-Text (saaras:v4) ────────────────────────────────────────
+
+    async def speech_to_text(
+        self,
+        audio_bytes: bytes,
+        filename: str = "audio.wav",
+        *,
+        language_code: str = "unknown",
+        mode: str = "codemix",
+        content_type: str = "audio/wav",
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        form_data = {
+            "model": "saaras:v4",
+            "mode": mode,
+            "language_code": language_code,
+        }
+        files = {"file": (filename, audio_bytes, content_type)}
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/speech-to-text",
+                headers=self._subkey_headers(json_body=False),
+                data=form_data,
+                files=files,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        return {
+            "transcript": (data.get("transcript") or "").strip(),
+            "language_code": data.get("language_code", language_code),
+            "request_id": data.get("request_id"),
+            "model": "saaras:v4",
+        }
+
+    # ── 4. Text-to-Speech (bulbul:v3 / bulbul:v4-flash) ──────────────────────
+
+    async def text_to_speech(
+        self,
+        text: str,
+        *,
+        language_code: str = "hi-IN",
+        persona: str = "witty_friend",
+        pace: float = 1.05,
+        timeout: float = 25.0,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        trimmed = text.strip()[:2400]
+        model, speaker, effective_lang, fallback_used = resolve_tts_config(language_code, persona)
+        cache_key = hashlib.sha256(f"{model}|{speaker}|{effective_lang}|{pace}|{trimmed}".encode()).hexdigest()
+        cached = self._tts_cache.get(cache_key)
+        if cached:
+            return {**cached, "cached": True}
+
+        payload: dict[str, Any] = {
+            "text": trimmed,
+            "target_language_code": effective_lang,
+            "model": model,
+            "speaker": speaker,
+        }
+        if model == "bulbul:v3":
+            payload["pace"] = pace
+
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/text-to-speech",
+                headers=self._subkey_headers(json_body=True),
+                json=payload,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        audio_b64 = data["audios"][0]
+        result = {
+            "audio_base64": audio_b64,
+            "mime_type": "audio/wav",
+            "model": model,
+            "speaker": speaker,
+            "language_code": effective_lang,
+            "fallback_language_used": fallback_used,
+            "request_id": data.get("request_id"),
+            "cached": False,
+        }
+        self._tts_cache.set(cache_key, result)
+        return result
+
+    # ── 5. Translation (mayura:v1 & sarvam-translate:v1) ─────────────────────
+
+    async def translate(
+        self,
+        text: str,
+        *,
+        target_language_code: str,
+        source_language_code: str = "en-IN",
+        codemix: bool = True,
+        timeout: float = 20.0,
+    ) -> dict[str, Any]:
+        if not text.strip():
+            return {"translated_text": text, "model": "passthrough", "cached": False}
+        if target_language_code == source_language_code:
+            return {"translated_text": text, "model": "passthrough", "cached": False}
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        use_mayura = target_language_code in MAYURA_LANGUAGES and source_language_code in MAYURA_LANGUAGES
+        model = "mayura:v1" if use_mayura else "sarvam-translate:v1"
+        mode = "code-mixed" if (use_mayura and codemix) else "modern-colloquial"
+        cache_key = hashlib.sha256(f"{model}|{mode}|{source_language_code}|{target_language_code}|{text}".encode()).hexdigest()
+        cached = self._translate_cache.get(cache_key)
+        if cached:
+            return {**cached, "cached": True}
+
+        payload: dict[str, Any] = {
+            "input": text[:1900],
+            "source_language_code": source_language_code,
+            "target_language_code": target_language_code,
+            "model": model,
+        }
+        if use_mayura:
+            payload["mode"] = mode
+
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/translate",
+                headers=self._subkey_headers(json_body=True),
+                json=payload,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+
+        result = {
+            "translated_text": data.get("translated_text", text),
+            "source_language_code": data.get("source_language_code", source_language_code),
+            "target_language_code": target_language_code,
+            "model": model,
+            "cached": False,
+        }
+        self._translate_cache.set(cache_key, result)
+        return result
+
+    # ── 6. Language Identification & Transliteration ─────────────────────────
+
+    async def identify_language(self, text: str, *, timeout: float = 15.0) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/text-lid",
+                headers=self._subkey_headers(json_body=True),
+                json={"input": text[:1000]},
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    async def transliterate(
+        self,
+        text: str,
+        *,
+        source_language_code: str = "en-IN",
+        target_language_code: str = "hi-IN",
+        timeout: float = 15.0,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(
+                f"{self._base_url}/transliterate",
+                headers=self._subkey_headers(json_body=True),
+                json={
+                    "input": text[:1000],
+                    "source_language_code": source_language_code,
+                    "target_language_code": target_language_code,
+                },
+            )
+            resp.raise_for_status()
+            return resp.json()
+
+    # ── 7. Receipt & UPI Screenshot OCR (Sarvam Vision Document AI) ──────────
+
+    async def extract_receipt_document(
+        self,
+        file_bytes: bytes,
+        filename: str,
+        content_type: str = "image/jpeg",
+        *,
+        max_poll_seconds: float = 25.0,
+    ) -> dict[str, Any]:
+        """Submit an image/PDF bill to Sarvam Document AI Extract and poll for structured JSON."""
+        if not self.is_configured:
+            raise RuntimeError("SARVAM_API_KEY is not configured")
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            create_resp = await client.post(
+                f"{self._base_url}/doc-ai/v1/job/extract",
+                headers=self._subkey_headers(json_body=False),
+                data={"schema": json.dumps(RECEIPT_EXTRACTION_SCHEMA)},
+                files={"file": (filename, file_bytes, content_type)},
+            )
+            create_resp.raise_for_status()
+            job = create_resp.json()
+            job_id = job.get("job_id") or job.get("id")
+            if not job_id:
+                return {"extracted": job, "model": "sarvam-vision"}
+
+            elapsed = 0.0
+            interval = 1.5
+            while elapsed < max_poll_seconds:
+                status_resp = await client.get(
+                    f"{self._base_url}/doc-ai/v1/job/{job_id}/status",
+                    headers=self._subkey_headers(json_body=False),
+                )
+                status_resp.raise_for_status()
+                st = status_resp.json()
+                state = (st.get("status") or st.get("state") or "").lower()
+                if state in {"completed", "partially_completed", "succeeded"}:
+                    res_resp = await client.get(
+                        f"{self._base_url}/doc-ai/v1/job/{job_id}/results",
+                        headers=self._subkey_headers(json_body=False),
+                    )
+                    res_resp.raise_for_status()
+                    return {"extracted": res_resp.json(), "job_id": job_id, "model": "sarvam-vision"}
+                if state in {"failed", "rejected", "error"}:
+                    raise RuntimeError(f"Sarvam Document AI job failed: {st}")
+                await asyncio.sleep(interval)
+                elapsed += interval
+
+        raise TimeoutError("Sarvam Document AI extraction timed out")
+
+
+sarvam_gateway = SarvamGateway()
