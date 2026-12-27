@@ -81,8 +81,11 @@ mobile/
    - Tap *Share* on any GPay / PhonePe / Paytm payment confirmation screen -> pick **Kanjoos-e-Azam** -> instant `sarvam-vision` extraction & impulse check without even opening the app manually!
 3. **Optional Android Bank/UPI SMS Listener (Opt-In Native Module):**
    - Explicitly opt-in regex filter on incoming bank debit SMS alerts -> auto-redacts account digits on-device -> logs expense in background -> fires a gentle push notification (*"Blinkit ₹248 at 11:45 PM — Was that really necessary?"*) 5 seconds after payment.
-4. **Offline Queue (`AsyncStorage`):**
-   - Capture voice notes or manual expenses inside underground Metro tunnels with zero signal -> auto-syncs to FastAPI + Sarvam once connectivity returns.
+4. **Implemented Sprint 2 Mobile-Native Killer UX (`mobile/`):**
+   - **Interactive Split-Bill Modal (`src/components/SplitItemsModal.tsx`):** Tap `✂️ Split Bill` from Nightly Triage or any expense card to split mixed Blinkit/Zepto bills across `Need`, `Want`, `Impulse`, and `Fee` with live subtotals and tactile haptics.
+   - **Scheduled Daily Push Notifications (`src/lib/notifications.ts`):** Uses `expo-notifications` to schedule on-device **8:30 AM Spoken Morning Briefing** (opens Voice Coach on tap) and **9:30 PM Nightly Hisab-Kitab Triage** (opens Buckets on tap), plus a 2-second preview trigger in `ToolsScreen`.
+   - **Offline Sync Queue (`src/lib/offlineQueue.ts`):** Saves expenses locally in `@react-native-async-storage/async-storage` when underground in the Metro or offline, shows a live amber Offline banner on `DashboardScreen`, and flushes cleanly when tapped/reconnected.
+   - **Full 22-Language UI Localization (`src/lib/i18n.tsx`) & Sprint 2 `ToolsScreen.tsx`:** Translates all 59 static UI labels across every screen into any of the 22 scheduled Indian languages + adds native Splitwise (`upi://pay` deep links), Subscription Assassin, Email Annotated Statement + Spoken Roast, Chillar/Sale Shield, Consent Voice Cloning, Bilingual Vault, Bot Simulator, and Live Call Munim-ji WebSocket mode.
 
 ---
 

@@ -62,3 +62,19 @@ This document is the single source of truth for **what features Kanjoos-e-Azam s
 | :--- | :--- | :--- | :---: | :---: | :---: |
 | **F-23** | **Munim-ji / Kanjoos Buddy Voice Chat** | Full multilingual voice + text assistant (`saaras:v4` + `sarvam-105b-conversations` + `bulbul`) answering live spending queries, affordability checks, route advice, and meal ideas | Supported | Supported | `[x]` |
 | **F-24** | **Morning Audio Briefing & Demo Seeder** | 15-second spoken daily summary + 1-click realistic Indian Demo Seeder for instant evaluation | Supported | Supported | `[x]` |
+
+## Sprint 2 — Full 22-Language UI, Mobile Killer UX & Money Tools (`F-25`–`F-35`)
+
+| ID | Feature | Description | Web (PWA) | Mobile App | Status |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **F-25** | **Full 22-Language Dynamic UI Localization** | Dynamically translates all 59 static UI tabs, buttons, headings, filters & modal labels into all 22 Indian languages + English via Sarvam (`GET /api/sarvam/ui-strings/{lang}`) with disk + client caching | Supported | Supported | `[x]` |
+| **F-26** | **Native Split-Bill Modal** | Interactive tactile line-item bill splitter across `Need` / `Want` / `Impulse` / `Fee` with live bucket subtotals & haptics | Supported | Supported (`SplitItemsModal`) | `[x]` |
+| **F-27** | **Scheduled Daily Push Notifications** | Local `expo-notifications` daily scheduler: 8:30 AM Spoken Briefing + 9:30 PM Nightly Hisab-Kitab Triage reminder + 2s test trigger | N/A (Mobile) | Supported | `[x]` |
+| **F-28** | **Offline Expense Sync Queue** | `AsyncStorage` offline queue captures expenses with zero signal and flushes automatically on reconnect / banner tap | PWA Shell | Supported (`offlineQueue.ts`) | `[x]` |
+| **F-29** | **Splitwise API v3.0 & Flatmates Minimal UPI Settlement** | Connects Splitwise API (or Sandbox), syncs personal share to budget without duplicates, computes optimal minimal transfers & `upi://pay` links | Supported | Supported (Native UPI link) | `[x]` |
+| **F-30** | **Subscription & Silent Auto-Pay Assassin** | Evaluates ROI (`KEEP` / `REVIEW` / `KILL` / `ESSENTIAL`), tracks uses, annual savings & pause/kill (+25 XP) | Supported | Supported | `[x]` |
+| **F-31** | **Email Purpose-Annotated Statement & Bank CSV Audit** | Emails HTML + CSV report with human spending descriptions & line items + 60s spoken Sarvam Money Roast + Bank CSV narration matcher | Supported | Supported | `[x]` |
+| **F-32** | **Chillar Auto-Sweep & Festival Sale Shield** | Auto-rounds spends (`₹10` / `₹50` / `₹100`) into Goal Jars + locks hard Festival/Sale Cap with Safe/Warning/Breached tracking | Supported | Supported | `[x]` |
+| **F-33** | **Consent-Based Voice Cloning** | Explicit speaker consent guard + 10s mic sample -> `sarvamai` `voice_cloning` for personalized spoken nudges | Supported | Supported | `[x]` |
+| **F-34** | **Bilingual Receipt Warranty & Tax Vault** | Stores electronics warranties (with expiry countdown), 80D medical & HRA rent receipts + 1-tap 22-language Sarvam translation | Supported | Supported | `[x]` |
+| **F-35** | **WhatsApp/Telegram Bot Bridge & Live Call Munim-ji** | Real WhatsApp Cloud & Telegram webhooks + interactive simulator + Full-Duplex `WS /api/sarvam/ws/call-munimji` voice call | Supported | Supported | `[x]` |

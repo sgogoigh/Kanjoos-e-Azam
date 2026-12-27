@@ -11,40 +11,37 @@ This document captures high-impact, realistic features tailored to normal Indian
 - **How It Works:** User says *"I want to buy ₹2,499 sneakers on Myntra"* -> Kanjoos-e-Azam asks *"Want to park this in your 24-Hour Cool-Off Vault?"* Tomorrow at 10 AM, it pings: *"Still want those sneakers? If not, tap to drop ₹2,499 straight into your Goa Jar!"*
 - **Sarvam Angle:** `sarvam-prism` scores impulse regret likelihood; `bulbul:v4-flash` delivers a playful morning check-in.
 
-### 2. "Flatmates / Roommates / Family Shared Ledger" (Zero-Drama PG & Flat Splits)
+### 2. "Flatmates / Roommates / Family Shared Ledger" + Splitwise API (`IMPLEMENTED ✅`)
 - **Real Problem:** In India, roommates share rent, maid, electricity, Wi-Fi, water cans, and Blinkit groceries — spreadsheets always break down.
-- **How It Works:** Shared mini-groups with automatic **minimal-transfer settlement math** (e.g., instead of 6 UPI transfers, computes *"Rahul pays Priya ₹840 — everyone settled!"*) plus 1-tap WhatsApp/UPI deep-link (`upi://pay?pa=...&am=840&tn=Flat+Split`).
+- **How It Works:** Shared mini-groups with automatic **minimal-transfer settlement math** (e.g., instead of 6 UPI transfers, computes *"Rahul pays Priya ₹840 — everyone settled!"*) plus 1-tap `upi://pay` deep-links AND real **Splitwise REST API v3.0** connector (+ realistic Sandbox toggle) that syncs ONLY your personal share directly into Daily Safe-to-Spend (`backend/app/engines/splitwise.py`, `MoneyToolsPanel.tsx`, `ToolsScreen.tsx`).
 
-### 3. Subscription & Silent Auto-Pay Assassin
+### 3. Subscription & Silent Auto-Pay Assassin (`IMPLEMENTED ✅`)
 - **Real Problem:** Forgotten ₹199–₹649 UPI AutoPay mandates (OTT trials, unused gym, cloud storage, Swiggy One / Zomato Gold renewals).
-- **How It Works:** Tracks UPI AutoPay mandates + compares **membership ROI** (*"You paid ₹299 for Zomato Gold and saved ₹460 in delivery fees — KEEP!"* vs. *"You paid ₹649 for Netflix and logged 0 movie nights — PAUSE?"*).
+- **How It Works:** Tracks UPI AutoPay mandates + compares **membership ROI** (`KEEP` / `REVIEW` / `KILL` / `ESSENTIAL`), renewal countdowns, annual savings total, and +25 Kanjoos XP on pausing/cancelling (`backend/app/engines/subscriptions.py`).
 
-### 4. Monthly Bank Statement PDF / CSV Forensic Audit (`sarvam-vision` + `sarvam-105b`)
-- **Real Problem:** Normal people don't log every single spend manually all month, so end-of-month reality drifts.
-- **How It Works:** Upload HDFC / SBI / ICICI / Axis / Paytm PDF/CSV statement -> `sarvam-vision` parses every transaction -> generates a **60-second Spoken Monthly Money Roast / Report Card** (`bulbul:v4-flash` in their language!) highlighting Top 3 Money Leaks, Total Convenience Tax, and Repeat Auto Routes.
+### 4. Purpose-Annotated Spending Statement Emailer & Bank CSV Forensic Audit (`IMPLEMENTED ✅`)
+- **Real Problem:** Bank statements only show cryptic UPI transaction narrations (e.g. `UPI/DR/892193/ZOMATO`) without explaining *why* you spent the money.
+- **How It Works:** Generates & emails a clean HTML + downloadable CSV statement containing every human description, line-item split, and category via SMTP (with instant HTML preview fallback), includes a **60-second Spoken Monthly Money Roast** (`bulbul` in the user's language), and cross-references pasted bank CSV rows against Kanjoos descriptions (`backend/app/engines/statement_audit.py`).
 
-### 5. "Chillar Auto-Sweep" Micro-Savings & Festival / Sale Shield
+### 5. "Chillar Auto-Sweep" Micro-Savings & Festival / Sale Shield (`IMPLEMENTED ✅`)
 - **Real Problem:** Big Billion Days / Great Indian Festival / Diwali sales wipe out 3 months of savings in 48 hours.
-- **How It Works:** Round-up virtual savings (spent ₹182 -> ₹18 virtual chillar into Goal Jar) + **Sale Shield Mode** that lets users pre-lock a hard Sale Cap before major Indian festival sales.
+- **How It Works:** Round-up virtual chillar auto-sweep (`₹10` / `₹50` / `₹100` tiers automatically swept on every expense into Goal Jars) + **Sale Shield Mode** that locks a hard Festival Sale Cap with Safe/Warning/Breached tracking (`backend/app/engines/chillar.py`).
 
 ---
 
 ## Pillar B: Uniquely-Sarvam AI "Wow" Capabilities
 
-### 6. Custom "Mom / Dad / Bestie" Voice Cloning (`sarvamai` `voice_cloning`)
-- **Why It's Viral:** `sarvamai 0.1.52` ships `voice_cloning` and `voice_cloning_streaming`! With explicit consent, users could clone a friendly/funny voice sample (e.g., their own dramatic conscience or a consenting friend/sibling) to deliver *"Was that really necessary?"* nudges!
+### 6. Consent-Based Custom Voice Cloning (`sarvamai` `voice_cloning`) (`IMPLEMENTED ✅`)
+- **How It Works:** Explicit consent gate enforced server-side + browser/native mic 10s sample recording -> `sarvamai` `voice_cloning.create_voice` + `convert` so impulse nudges speak in your own (or a consenting family member's) voice!
 
-### 7. Bilingual Receipt Warranty & Tax Vault (`sarvam-vision` + `document_translation`)
-- **Real Problem:** Indians lose electronics warranties, medical bills (80D/reimbursement), and rent receipts (HRA).
-- **How It Works:** Auto-tag high-value shopping/medical/rent receipts, store warranty expiry reminders, and translate regional-language invoices cleanly via Sarvam `document_translation` for employer reimbursements!
+### 7. Bilingual Receipt Warranty & Tax Vault (`sarvam-vision` + `sarvam-translate:v1`) (`IMPLEMENTED ✅`)
+- **How It Works:** Stores warranties (with expiry countdown), 80D medical bills, and HRA rent receipts, and translates regional-language bills cleanly into English or any of the 22 Indian languages via Sarvam Translate.
 
-### 8. WhatsApp / Telegram Quick-Log Bot Bridge
-- **Real Problem:** Even opening an app feels like friction when paying at a tapri.
-- **How It Works:** Forward a GPay screenshot or drop a 3-second Hindi/Tamil voice note to your Kanjoos WhatsApp/Telegram bot -> hits the exact same FastAPI `saaras:v4` / `sarvam-vision` pipeline -> replies with updated Daily Safe-to-Spend + voice nudge!
+### 8. WhatsApp / Telegram Quick-Log Bot Bridge (`IMPLEMENTED ✅`)
+- **How It Works:** Live Meta WhatsApp Cloud API (`/api/bot/whatsapp/webhook` + challenge verification) and Telegram Bot API (`/api/bot/telegram/webhook`) webhooks plus an interactive in-app simulator hitting the exact same Sarvam expense parser and replying with updated Daily Safe-to-Spend.
 
-### 9. Real-Time Live Voice Call Mode ("Call Munim-ji")
-- **How It Works:** Full-duplex hands-free voice session combining `dictate_streaming` + `sarvam-105b-conversations` + `text_to_speech_streaming` with VAD turn-taking — walk down the street asking *"Should I take the metro or an auto to Majestic, and can I afford biryani tonight?"*
+### 9. Real-Time Live Voice Call Mode ("Call Munim-ji") (`IMPLEMENTED ✅`)
+- **How It Works:** Full-duplex hands-free voice session (`WS /api/sarvam/ws/call-munimji`) combining `dictate_streaming` (VAD turn-taking) + `sarvam-105b-conversations` (grounded in live budget) + `text_to_speech_streaming` (`bulbul:v4-flash` + `dict_id`).
 
-### 10. Local Kirana & Mandi Price Benchmark vs. Quick-Commerce
-- **Real Problem:** People don't realize tomatoes/milk/atta/fruits on 10-minute delivery apps carry a 18%–35% hidden markup plus handling fees over the corner kirana/sabzi mandi.
-- **How It Works:** Shows a clean *"Quick-Comm vs. Local Kirana"* monthly markup meter alongside the Weekly Bulk Grocery List!
+### 10. Local Kirana & Mandi Price Benchmark vs. Quick-Commerce (`EXCLUDED — Per User Request`)
+- Explicitly excluded from Sprint 2 scope per user prioritization.

@@ -4,6 +4,31 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ---
 
+## [Unreleased] — Sprint 2 (2026-12-27)
+
+### Added — Full 22-Language UI Localization, Mobile-Native Killer UX & Features 2–9 (Feature 10 Excluded)
+- **Full 22-Language Dynamic UI Localization (`backend/app/engines/i18n_ui.py`, `web/src/lib/i18n.tsx`, `mobile/src/lib/i18n.tsx`):**
+  - Translates all 59 static UI navigation tabs, headings, KPI cards, filter pills, and action buttons into any of the 22 scheduled Indian languages + English (`GET /api/sarvam/ui-strings/{lang_code}`) via `sarvam-105b` JSON localization (core languages) and concurrent `sarvam-translate:v1` (extended scheduled languages), backed by disk JSON cache (`backend/app/data/i18n_cache/`) + browser `localStorage` / mobile `AsyncStorage` caching.
+  - Pre-warmed & verified live caches for Tamil (`ta-IN`), Bengali (`bn-IN`), Kannada (`kn-IN`), Marathi (`mr-IN`), and Assamese (`as-IN`).
+- **Mobile-Native Killer UX (`mobile/`):**
+  - Interactive **Split-Bill Modal** (`SplitItemsModal.tsx`) for line-item splitting (`Need` / `Want` / `Impulse` / `Fee`) with live bucket totals and haptics.
+  - **Scheduled Daily Push Notifications** (`notifications.ts` via `expo-notifications`): 8:30 AM Spoken Morning Briefing + 9:30 PM Nightly Hisab-Kitab Triage reminder + notification tap deep-routing + 2-second test alert.
+  - **Offline Expense Sync Queue** (`offlineQueue.ts` via `AsyncStorage`): seamlessly queues offline expenses with an amber sync banner on `DashboardScreen` and flushes cleanly when back online.
+  - Added full Sprint 2 **`ToolsScreen.tsx`** (native `upi://pay` links, subscriptions, email annotated statement + spoken roast, Chillar/Sale Shield, consent voice cloning, bilingual vault, bot simulator) and Live Call Munim-ji WebSocket mode in `CoachScreen.tsx`.
+- **Sprint 2 Features Implemented Across FastAPI, Next.js Web (`MoneyToolsPanel.tsx`) & Expo Mobile (`ToolsScreen.tsx`):**
+  - **F2 — Splitwise API v3.0 + Flatmates Shared Ledger (`engines/splitwise.py`):** Minimal-transfer debt settlement + 1-tap `upi://pay` links + live Splitwise API / Sandbox toggle syncing ONLY personal shares into Daily Safe-to-Spend without duplicates.
+  - **F3 — Subscription & Silent Auto-Pay Assassin (`engines/subscriptions.py`):** ROI verdicts (`KEEP` / `REVIEW` / `KILL` / `ESSENTIAL`), usage logging, annual savings summary, and +25 Kanjoos XP on pause/kill.
+  - **F4 — Email Purpose-Annotated Spending Statements & Bank CSV Audit (`engines/statement_audit.py`):** Generates & emails (via SMTP with HTML preview fallback) purpose-annotated HTML + CSV statements containing every human description & line item (solving cryptic bank statements), a 60s spoken Sarvam Money Roast (`bulbul`), and a Bank CSV narration cross-matcher.
+  - **F5 — Chillar Auto-Sweep & Festival Sale Shield (`engines/chillar.py`):** Automatic ₹10/₹50/₹100 round-ups into Goal Jars on every expense + Festival Sale Shield cap tracker.
+  - **F6 — Consent-Based Voice Cloning (`sarvam/client.py`, `routers/sprint2.py`):** Explicit consent enforcement + `sarvamai` `voice_cloning` sample upload/recording & personalized nudge synthesis.
+  - **F7 — Bilingual Receipt Warranty & Tax Vault:** Tracks warranties with expiry countdown, 80D medical & HRA rent receipts + 1-tap Sarvam translation into English or any of 22 Indian languages.
+  - **F8 — WhatsApp & Telegram Quick-Log Bot Bridge:** Live Meta WhatsApp Cloud API & Telegram Bot API webhooks + interactive in-app simulator.
+  - **F9 — Full-Duplex "Call Munim-ji" Live Voice Call (`WS /api/sarvam/ws/call-munimji`):** Chains 16kHz PCM16 mic → `dictate_streaming` → `sarvam-105b-conversations` → `text_to_speech_streaming`.
+  - **F10 — Excluded:** Local Kirana/Mandi Price Benchmark excluded per user request.
+- **Verification:** `42 / 42` offline pytest (`1.27s`), `6 / 6` live Sarvam Sprint 2 tests (`16.14s`), `web/` `tsc --noEmit` + `next build` (0 errors, 142 kB), `mobile/` `tsc --noEmit` (0 errors). Total suite: **111 automated pytest cases**.
+
+---
+
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
 ### Added — Native Mobile App (`mobile/` — Expo React Native) & Pan-India 23-Language Hardening
