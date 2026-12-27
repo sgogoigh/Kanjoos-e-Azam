@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Kanjoos-e-Azam",
+    "slug": "kanjoos-e-azam",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "kanjoos",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF7F2",
+    "splash": {
+      "backgroundColor": "#122620"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kanjooseazam.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Kanjoos-e-Azam uses your microphone to log expenses and talk with Munim-ji in 22 Indian languages via Sarvam AI.",
+        "NSCameraUsageDescription": "Kanjoos-e-Azam uses your camera to scan UPI screenshots, Blinkit/Zepto bills, and kirana receipts via Sarvam Vision.",
+        "NSPhotoLibraryUsageDescription": "Kanjoos-e-Azam accesses photos so you can upload GPay/PhonePe screenshots and invoices for instant extraction.",
+        "NSLocationWhenInUseUsageDescription": "Kanjoos-e-Azam detects your city dynamically to compare Auto vs Metro and public transport savings."
+      }
+    },
+    "android": {
+      "package": "com.kanjooseazam.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#122620"
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow Kanjoos-e-Azam to record your expenses in 22 Indian languages."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Kanjoos-e-Azam to detect your city for dynamic Metro vs Auto trade-offs."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Kanjoos-e-Azam to scan UPI screenshots and bills.",
+          "cameraPermission": "Allow Kanjoos-e-Azam to photograph receipts and kirana bills."
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}

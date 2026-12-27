@@ -29,9 +29,12 @@ npm-debug.log*
 pnpm-debug.log*
 .vercel
 
-# Mobile / Capacitor native builds
+# Mobile / Expo & Capacitor native builds
+.expo/
 web/android/app/build/
 web/ios/App/build/
+mobile/android/
+mobile/ios/
 
 # IDE & OS
 .vscode/

@@ -11,8 +11,9 @@ from typing import Any
 from app.sarvam.client import sarvam_gateway
 from app.schemas import CommuteContextIn, LineItemIn, ParsedExpenseCandidate, UdhaarIn
 
-# Colloquial Indian Hindi/Hinglish currency phrases -> numeric values
-INDIAN_SLANG_MAP: list[tuple[re.Pattern, str]] = [
+# Pan-India colloquial currency & number phrases (Hindi, Tamil, Telugu, Kannada, Bengali, Marathi, Gujarati, Malayalam)
+INDIAN_SLANG_MAP: list[tuple[re.Pattern, Any]] = [
+    # Hindi / Punjabi / Hinglish
     (re.compile(r"\bpaune\s+do\s+sau\b", re.I), "175"),
     (re.compile(r"\bsava\s+sau\b", re.I), "125"),
     (re.compile(r"\bdedh\s+sau\b", re.I), "150"),
@@ -30,13 +31,26 @@ INDIAN_SLANG_MAP: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bpanch\s+sau\b", re.I), "500"),
     (re.compile(r"\bbees\s+rupaye\b", re.I), "20 rupees"),
     (re.compile(r"\bpachas\s+rupaye\b", re.I), "50 rupees"),
+    # Tamil / Kannada / Malayalam / Telugu / Bengali / Marathi / Gujarati Romanized numbers
+    (re.compile(r"\birunooru\b|\binnooru\b|\birunnooru\b", re.I), "200"),
+    (re.compile(r"\bnooru\b", re.I), "100"),
+    (re.compile(r"\brendu\s+vandalu\b", re.I), "200"),
+    (re.compile(r"\bvanda\s+rupayalu\b", re.I), "100 rupees"),
+    (re.compile(r"\bduisho\b|\bdusho\b", re.I), "200"),
+    (re.compile(r"\beksho\b", re.I), "100"),
+    (re.compile(r"\bdonshe\b", re.I), "200"),
+    (re.compile(r"\bshambhar\b", re.I), "100"),
+    (re.compile(r"\bbaso\s+rupiya\b", re.I), "200 rupees"),
     (re.compile(r"\b(\d+(?:\.\d+)?)\s*k\b", re.I), lambda m: str(int(float(m.group(1)) * 1000))),
 ]
 
 QUICK_COMM_MERCHANTS = ("blinkit", "zepto", "instamart", "swiggy instamart", "bigbasket now", "flipkart minutes", "dunzo")
 FOOD_DELIVERY_MERCHANTS = ("zomato", "swiggy", "eatclub", "dominos", "domino's", "pizza hut", "kfc", "mcdonalds", "mcdonald's")
 COMMUTE_KEYWORDS = ("auto", "uber", "ola", "rapido", "metro", "cab", "rickshaw", "bus", "petrol", "fuel", "namma yatri")
-HEALTH_KEYWORDS = ("apollo", "pharmacy", "medplus", "1mg", "pharmeasy", "crocin", "dolo", "ors", "medicine", "doctor", "hospital", "clinic")
+HEALTH_KEYWORDS = (
+    "apollo", "pharmacy", "medplus", "1mg", "pharmeasy", "crocin", "dolo", "ors", "medicine", "doctor", "hospital", "clinic",
+    "பார்மசி", "மாத்திரை", "மருந்து", "ಫಾರ್ಮಸಿ", "ಮಾತ್ರೆ", "మందులు", "ఫార్మసీ", "ওষুধ", "फार्मेसी", "दवाई", "औषध",
+)
 
 JUNK_ITEM_KEYWORDS = (
     "chips", "lays", "lay's", "doritos", "kurkure", "bingo", "coke", "pepsi", "thums up", "sprite",
@@ -308,10 +322,17 @@ async def parse_expenses_with_sarvam(
 
     normalized = normalize_indian_slang(redacted)
     system_prompt = (
-        "You are an expert Indian personal-finance expense extractor for Kanjoos-e-Azam. "
-        "Given a voice transcript, Hinglish/regional text, or bank SMS, extract ALL expenses into strict JSON. "
-        "Understand Indian slang: dedh sau=150, dhai sau=250, sava sau=125, paune do sau=175, 2k=2000, bucks=INR. "
-        "If someone says 'paid 2400 for 4 people, Rahul Priya Amit owe me', set is_split=true, amount=2400, "
+        "You are an expert pan-India multilingual personal-finance expense extractor for Kanjoos-e-Azam. "
+        "Given input in ANY of the 22 scheduled Indian languages or English — in native scripts (Tamil, Telugu, "
+        "Kannada, Bengali, Marathi, Gujarati, Malayalam, Punjabi, Odia, Assamese, Hindi, Urdu, Nepali, etc.) OR "
+        "regional code-mix (Tanglish, Tenglish, Kanglish, Benglish, Marathish, Manglish, Gujlish, Hinglish) — "
+        "extract ALL expenses into strict JSON. "
+        "Normalize ALL Indian currency words (roobai, rupayalu, rupayi, taka, rupaye, rupiya, bucks) and regional "
+        "number phrases (dedh sau=150, dhai sau=250, nooru=100, irunooru=200, eksho=100, shambhar=100, 2k=2000) into numeric INR. "
+        "IMPORTANT: Always keep distinct purchases/merchants (e.g., morning coffee, auto ride, Zomato lunch) as SEPARATE "
+        "entries in the `expenses` array — NEVER sum or merge two different purchases into one expense. "
+        "Only populate `commute` with real origin and destination if explicitly mentioned in the input (never copy the city prompt). "
+        "If someone splits a group payment ('paid 2400 for 4 people...'), set is_split=true, amount=2400, "
         "user_share_amount=600, and populate udhaar_friends. "
         "If an auto/cab/metro trip mentions origin and destination, populate commute {origin, destination, mode_taken}. "
         "If a Blinkit/Zepto/Instamart/grocery order lists multiple items or handling/delivery fees, populate line_items "

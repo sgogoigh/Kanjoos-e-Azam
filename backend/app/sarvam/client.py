@@ -299,7 +299,7 @@ class SarvamGateway:
                         "bills": "Rent, PG fees, electricity, Wi-Fi, mobile recharge, OTT subscriptions, EMIs",
                         "shopping": "Clothes, shoes, electronics, Amazon, Flipkart, Myntra, accessories",
                         "entertainment": "Movies, concerts, outings, gaming, BookMyShow, bars",
-                        "health": "Pharmacy, medicine, doctor, hospital, diagnostic tests, gym",
+                        "health": "Medical pharmacy, Apollo Pharmacy, MedPlus, 1mg, Crocin, Dolo, ORS, fever tablets, medicine, doctor, hospital, clinic, gym (including Indic scripts like பார்மசி/மாத்திரை, ಫಾರ್ಮಸಿ/ಮಾತ್ರೆ, फार्मेसी/दवाई, ওষুধ)",
                         "other": "Miscellaneous or uncategorized personal expense",
                     },
                 },
@@ -634,7 +634,23 @@ class SarvamGateway:
                 json={"input": text[:1000]},
             )
             resp.raise_for_status()
-            return resp.json()
+            data = resp.json()
+
+        # Sarvam /text-lid covers the core 11 languages; gracefully identify extended Indic scripts when null
+        if not data.get("language_code"):
+            if "\u09f0" in text or "\u09f1" in text:  # Unique Assamese letters ৰ / ৱ
+                data["language_code"] = "as-IN"
+                data["script_code"] = data.get("script_code") or "Beng"
+            elif any("\u0600" <= ch <= "\u06ff" for ch in text):
+                data["language_code"] = "ur-IN"
+                data["script_code"] = data.get("script_code") or "Arab"
+            elif any("\u1c50" <= ch <= "\u1c7f" for ch in text):
+                data["language_code"] = "sat-IN"
+                data["script_code"] = data.get("script_code") or "Olck"
+            elif any("\uabc0" <= ch <= "\uabff" for ch in text):
+                data["language_code"] = "mni-IN"
+                data["script_code"] = data.get("script_code") or "Mtei"
+        return data
 
     async def transliterate(
         self,

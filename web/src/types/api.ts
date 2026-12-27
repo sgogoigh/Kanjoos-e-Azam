@@ -119,6 +119,7 @@ export interface SarvamLanguage {
   tts: boolean;
   mayura: boolean;
   codemix_label: string;
+  example_expense?: string;
 }
 
 export interface PersonaOption {
@@ -127,6 +128,7 @@ export interface PersonaOption {
   tagline: string;
   sample_en: string;
   sample_hi: string;
+  samples?: Record<string, string>;
 }
 
 export interface UdhaarEntry {

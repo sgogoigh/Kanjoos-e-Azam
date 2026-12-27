@@ -6,6 +6,21 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
+### Added — Native Mobile App (`mobile/` — Expo React Native) & Pan-India 23-Language Hardening
+- **Native Mobile App Blueprint & Implementation ([docs/MOBILE_APP.md](docs/MOBILE_APP.md), `mobile/`):**
+  - Scaffolded full Expo SDK 52 + React Native + TypeScript native mobile app (`mobile/App.tsx`, `app.json`, `src/lib/api.ts`, `src/lib/audio.ts`, `src/theme/colors.ts`) sharing the live FastAPI backend.
+  - Built all 6 native mobile screens with real device hardware hooks:
+    - `AuthOnboardingScreen.tsx` — Live Google OAuth (`expo-web-browser` + `kanjoos://auth/callback`), SecureStore JWT, Instant Demo Sign-In, configurable LAN backend URL, 22-Language picker with authentic regional voice previews (`expo-av`), native GPS city detection (`expo-location`), and Public Transit Preference.
+    - `DashboardScreen.tsx` — Daily Safe-to-Spend hero, native Mic voice expense recording (`expo-av` → `saaras:v4`), native Camera & Gallery receipt scanning (`expo-image-picker` → `sarvam-vision`), haptic Claim Savings (`expo-haptics`), and spoken nudges.
+    - `BucketsScreen.tsx`, `FoodMCPScreen.tsx`, `TransitScreen.tsx`, and `CoachScreen.tsx` — full feature parity with Web.
+  - Verified `mobile/` with `tsc --noEmit` (**0 errors**).
+- **Eliminated Hinglish Bias Across Backend & Web:**
+  - Added authentic persona voice samples & localized quick-capture examples across 12 major Indian languages (`ta-IN`, `te-IN`, `kn-IN`, `bn-IN`, `mr-IN`, `gu-IN`, `ml-IN`, `pa-IN`, `od-IN`, `as-IN`, `hi-IN`, `en-IN`).
+  - Expanded Pan-India Fintech Pronunciation Dictionary (`KANJOOS_PRONUNCIATION_DICTIONARY`) across 8 Indic scripts (`en`, `hi`, `ta`, `te`, `kn`, `bn`, `mr`, `gu`) and added regional number/currency slang & pharmacy keywords across South/East/West Indian languages.
+- **Extensive 56-Case Live 23-Language Sarvam Test Suite (`backend/tests/test_sarvam_multilingual_live.py`):**
+  - Caught & fixed 3 real multilingual edge cases (Tamil expense merging in `sarvam-105b`, Tamil/Kannada pharmacy classification in `sarvam-prism`, and Assamese `as-IN` script fallback for `/text-lid`).
+  - **All 56 / 56** live multilingual tests passed in `41.36s` (**97 / 97 total backend tests passing!**).
+
 ### Added — Real-Time Sarvam Streaming (`dictate_streaming`, `text_to_speech_streaming`), `bulbul:v4-flash` & Pronunciation Dictionary
 - Upgraded `SarvamGateway` (`backend/app/sarvam/client.py`, `languages.py`) to use `AsyncSarvamAI`:
   - **Custom Indian Fintech Pronunciation Dictionary (`pronunciation_dictionary`):** Idempotently syncs pronunciations for `Kanjoos-e-Azam`, `UPI`, `Udhaar`, `Munim-ji`, `Blinkit`, `Zepto`, `Instamart`, `Indiranagar`, `Koramangala`, `Hauz Khas`, `BKC`, `Ameerpet`, `HITEC City`, `DMRC`, `HMRL` and attaches `dict_id` across REST, HTTP Streaming, and WebSocket TTS.

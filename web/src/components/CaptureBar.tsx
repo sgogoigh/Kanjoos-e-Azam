@@ -11,11 +11,56 @@ interface Props {
   onExpenseAdded: (bannerMsg?: string) => void;
 }
 
-const SAMPLE_PROMPTS = [
-  "Chai 20, Indiranagar se Majestic auto 180, Blinkit 245 milk aur chips",
-  "Zepto 248: Doritos 50, Diet Coke 40, Milk 68, Handling Fee 45",
-  "Paid 2400 at Meghana Foods for 4 friends, Rahul Priya Amit owe me",
-];
+const REGIONAL_SAMPLES: Record<string, string[]> = {
+  "ta-IN": [
+    "இன்று Blinkit-இல் 240 ரூபாய்க்கு பால் மற்றும் சிப்ஸ், ஆட்டோ 180 ரூபாய்",
+    "Zomato பிரியாணி 340 ரூபாய், 4 நண்பர்கள் பகிர்வு",
+  ],
+  "te-IN": [
+    "ఈరోజు Blinkit లో 240 రూపాయలకు పాలు మరియు చిప్స్, ఆటో 180 రూపాయలు",
+    "HITEC City నుండి Ameerpet ఆటో 230 రూపాయలు, కాఫీ 40",
+  ],
+  "kn-IN": [
+    "ಇಂದು Blinkit ನಲ್ಲಿ 240 ರೂಪಾಯಿಗೆ ಹಾಲು ಮತ್ತು ಚಿಪ್ಸ್, ಇಂದಿರಾನಗರದಿಂದ ಮೆಜೆಸ್ಟಿಕ್ ಆಟೋ 180",
+    "ಫಿಲ್ಟರ್ ಕಾಫಿ 35, Zomato ಬಿರಿಯಾನಿ 320 ರೂಪಾಯಿ",
+  ],
+  "bn-IN": [
+    "আজ Blinkit থেকে 240 টাকায় দুধ আর চিপস, অটো ভাড়া 150 টাকা",
+    "চা 20 টাকা, Zomato বিরিয়ানি 310 টাকা",
+  ],
+  "mr-IN": [
+    "आज Blinkit वरून 240 रुपयांचे दूध आणि चिप्स, अंधेरी ते BKC ऑटो 220 रुपये",
+    "चहा 25 रुपये, Swiggy पाव भाजी 240 रुपये",
+  ],
+  "gu-IN": [
+    "આજે Blinkit પરથી 240 રૂપિયાનું દૂધ અને ચિપ્સ, રિક્ષા 150 રૂપિયા",
+    "ચા 20 રૂપિયા, Zomato પनीર 310 રૂપિયા",
+  ],
+  "ml-IN": [
+    "ഇന്ന് Blinkit-ൽ നിന്ന് 240 രൂപയ്ക്ക് പാലും ചിപ്സും, ഓട്ടോ 160 രൂപ",
+    "ചായ 20 രൂപ, Swiggy ബിരിയാണി 290 രൂപ",
+  ],
+  "pa-IN": [
+    "ਅੱਜ Blinkit ਤੋਂ 240 ਰੁਪਏ ਦਾ ਦੁੱਧ ਅਤੇ ਚਿਪਸ, ਆਟੋ 150 ਰੁਪਏ",
+    "ਚਾਹ 25 ਰੁਪਏ, Zomato ਬਿਰਿਆਨੀ 320 ਰੁਪਏ",
+  ],
+  "od-IN": [
+    "ଆଜି Blinkit ରୁ 240 ଟଙ୍କାର କ୍ଷୀର ଏବଂ ଚିପ୍ସ, ଅଟୋ 120 ଟଙ୍କା",
+  ],
+  "as-IN": [
+    "আজি Blinkit ৰ পৰা 240 টকাৰ গাখীৰ আৰু চিপছ, অটো 130 টকা",
+  ],
+  "en-IN": [
+    "Coffee 40, Indiranagar to Majestic auto 180, Blinkit 245 milk and chips",
+    "Zepto 248: Doritos 50, Diet Coke 40, Milk 68, Handling Fee 45",
+    "Paid 2400 at Meghana Foods for 4 friends, Rahul Priya Amit owe me",
+  ],
+  "hi-IN": [
+    "Chai 20, Indiranagar se Majestic auto 180, Blinkit 245 doodh aur chips",
+    "Zepto 248: Doritos 50, Diet Coke 40, Milk 68, Handling Fee 45",
+    "Paid 2400 at Meghana Foods for 4 friends, Rahul Priya Amit owe me",
+  ],
+};
 
 export default function CaptureBar({ user, onExpenseAdded }: Props) {
   const [mode, setMode] = useState<"quick" | "sms">("quick");
@@ -303,10 +348,10 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
         </button>
       </div>
 
-      {/* Quick 1-Tap Examples */}
+      {/* Quick 1-Tap Examples localized to the user's selected Indian language */}
       {mode === "quick" && (
         <div className="flex flex-wrap gap-1.5">
-          {SAMPLE_PROMPTS.map((sample) => (
+          {(REGIONAL_SAMPLES[user.preferred_language] || REGIONAL_SAMPLES["en-IN"]).map((sample) => (
             <button
               key={sample}
               type="button"
@@ -315,7 +360,7 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
               }}
               className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-orange-50 border border-[#EAE2D6] text-[#6B655E] hover:text-[#1C1917] transition cursor-pointer"
             >
-              Try: &ldquo;{sample.slice(0, 44)}...&rdquo;
+              Try: &ldquo;{sample.slice(0, 48)}{sample.length > 48 ? "..." : ""}&rdquo;
             </button>
           ))}
         </div>

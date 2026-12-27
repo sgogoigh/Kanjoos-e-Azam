@@ -42,16 +42,14 @@ pnpm install   # or npm install
 pnpm run dev
 ```
 
-### 4. Mobile App Packaging (Capacitor Android / iOS)
-The `web/` workspace ships pre-configured with `capacitor.config.ts` and `public/manifest.json`:
-- **Instant Phone Install (PWA):** Open `http://<your-lan-ip>:3000` on Android Chrome or iOS Safari -> *Add to Home Screen*.
-- **Native Binary Build:**
-  ```bash
-  cd web
-  npx cap add android   # or npx cap add ios (macOS)
-  npx cap sync
-  npx cap open android
-  ```
+### 4. Run the Native Mobile App (`mobile/` — Expo React Native)
+See [docs/MOBILE_APP.md](docs/MOBILE_APP.md) for full architecture, permissions & APK/IPA build instructions:
+```bash
+cd mobile
+pnpm install
+npx expo start
+```
+Scan the QR code in **Expo Go** on Android or iOS, and set your Backend LAN URL (e.g., `http://<your-lan-ip>:8000` with `uvicorn app.main:app --host 0.0.0.0 --port 8000`).
 
 ---
 
@@ -62,6 +60,6 @@ cd backend
 # Offline unit, edge-case & FastAPI HTTP integration tests (34 tests)
 .venv\Scripts\pytest -m "not live_sarvam" -v
 
-# Live Sarvam AI integration tests hitting api.sarvam.ai (5 tests)
+# Live Sarvam AI integration + 23-language Pan-India suite (63 live tests!)
 .venv\Scripts\pytest -m live_sarvam -v
 ```

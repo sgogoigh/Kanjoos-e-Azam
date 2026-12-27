@@ -77,11 +77,15 @@ export default function AuthOnboardingModal({
     }
   }
 
+  function getPersonaSample(p: PersonaOption): string {
+    return p.samples?.[preferredLanguage] || (preferredLanguage === "hi-IN" ? p.sample_hi : p.sample_en);
+  }
+
   async function handlePlayPersonaPreview(p: PersonaOption) {
     setPlayingPersona(p.id);
     setError(null);
     try {
-      const sampleText = preferredLanguage === "hi-IN" ? p.sample_hi : p.sample_en;
+      const sampleText = getPersonaSample(p);
       const res = await api.tts(sampleText, preferredLanguage, p.id);
       await playBase64Audio(res.audio_base64, res.mime_type);
     } catch (e) {
@@ -328,7 +332,7 @@ export default function AuthOnboardingModal({
                         <p className="font-bold text-sm">{p.label}</p>
                         <p className="text-xs text-[#6B655E] mt-0.5">{p.tagline}</p>
                         <p className="text-xs italic text-[#122620] mt-2 bg-white/80 rounded-lg px-2.5 py-1.5 border border-[#EAE2D6]">
-                          &ldquo;{preferredLanguage === "hi-IN" ? p.sample_hi : p.sample_en}&rdquo;
+                          &ldquo;{getPersonaSample(p)}&rdquo;
                         </p>
                       </div>
                       <button

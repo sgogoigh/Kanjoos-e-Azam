@@ -37,6 +37,7 @@ def get_personas():
                 "tagline": cfg["tagline"],
                 "sample_en": cfg["sample_en"],
                 "sample_hi": cfg["sample_hi"],
+                "samples": cfg.get("samples", {}),
             }
             for pid, cfg in PERSONA_SPEAKER_CONFIG.items()
         ]
