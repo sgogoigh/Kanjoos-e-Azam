@@ -6,6 +6,11 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ## [Unreleased] — Sprint 1 (2026-12-27)
 
+### Added — Official `sarvamai` Python SDK & Quickstart Verification
+- Installed official `sarvamai>=0.1.52` SDK in `backend/.venv` and added it to `backend/requirements.txt`.
+- Added minimal `backend/scripts/sarvam_quickstart.py` using `SarvamAI` + `sarvam-105b-conversations` reading `SARVAM_API_KEY` safely from `.env` and verified live Hinglish output.
+- Documented newly inspected SDK modules (`dictate_streaming`, `text_to_speech_streaming`, `pronunciation_dictionary`, `response_format`) in `docs/SARVAM_MODELS.md`.
+
 ### Added — Next.js 15 Website + Installable PWA + Capacitor Mobile Frontend
 - **Dual-Platform Web + Mobile App Architecture (`web/`):**
   - Mobile-first Next.js 15 (TypeScript, Tailwind CSS v4) PWA with `public/manifest.json`, offline shell `public/sw.js`, and pre-configured `capacitor.config.ts` (`@capacitor/core`, `@capacitor/cli`) for Android/iOS native builds.

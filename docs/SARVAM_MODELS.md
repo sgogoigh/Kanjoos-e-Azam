@@ -117,7 +117,19 @@
 
 ---
 
-## 4. Caching, Rate Limits & Error Resilience
+## 4. Official Python SDK (`sarvamai>=0.1.52`) & Quickstart Script
+
+The repository installs and verifies the official `sarvamai` Python SDK (`sarvamai>=0.1.52` in `backend/requirements.txt`).
+- **Quickstart Verification Script:** `backend/scripts/sarvam_quickstart.py` — loads `SARVAM_API_KEY` from `.env` (never hardcoded or printed) and runs `SarvamAI(api_subscription_key=...).chat.completions(model="sarvam-105b-conversations", ...)`.
+- **Additional SDK Modules Available for Next Sprint Enhancements:**
+  - `client.dictate_streaming` & `client.speech_to_text_realtime_streaming` — live incremental transcription as the user speaks expenses.
+  - `client.text_to_speech_streaming` — WebSocket token-by-token voice playback for Munim-ji.
+  - `client.pronunciation_dictionary` — custom Indian brand/place pronunciation tuning (`Zepto`, `Blinkit`, `Kanjoos-e-Azam`, `Indiranagar`, `Udhaar`).
+  - `response_format` (`json_object` / `json_schema`) on `client.chat.completions` for strict structured expense JSON.
+
+---
+
+## 5. Caching, Rate Limits & Error Resilience
 - **TTS LRU Cache:** Caches synthesized audio bytes for `(text, language_code, speaker, model)` so repeated persona previews and standard nudges return in < 5ms.
 - **Translation Cache:** Caches `(text, target_lang, mode)` for UI/recipe localization.
 - **Structured JSON Guard:** Strips markdown code fences if emitted and retries once with explicit JSON repair if malformed.
