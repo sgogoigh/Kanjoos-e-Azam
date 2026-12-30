@@ -135,7 +135,10 @@ export default function CaptureBar({ user, onExpenseAdded }: Props) {
         const wsBase = API_BASE.replace(/^http/, "ws");
         const lang = encodeURIComponent(user.preferred_language || "auto");
         const speechMode = user.speech_style === "codemix" ? "codemix" : "transcribe";
-        const ws = new WebSocket(`${wsBase}/api/sarvam/ws/dictate?language_code=${lang}&mode=${speechMode}`);
+        const { ticket } = await api.wsTicket();
+        const ws = new WebSocket(
+          `${wsBase}/api/sarvam/ws/dictate?language_code=${lang}&mode=${speechMode}&ticket=${encodeURIComponent(ticket)}`
+        );
         dictateWsRef.current = ws;
         finalBufferRef.current = "";
 

@@ -16,7 +16,7 @@ import { mobileApi } from "../lib/api";
 import { speakWithSarvamNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { formatINR, REGIONAL_VOICE_HINTS } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue } from "../lib/offlineQueue";
+import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue, newOfflineRequestId } from "../lib/offlineQueue";
 import { COLORS } from "../theme/colors";
 import type { DashboardSummary, Nudge, UserProfile } from "../types/api";
 
@@ -63,25 +63,35 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
   async function handleTextLog() {
     if (!text.trim()) return;
     const raw = text.trim();
+    // One idempotency id per entry, reused if it is queued and retried, so it can never be saved twice.
+    const requestId = newOfflineRequestId();
     setBusy("Sarvam 105B + Prism classifying...");
+    let res: Awaited<ReturnType<typeof mobileApi.parseText>> | null = null;
     try {
-      const res = await mobileApi.parseText(raw, "manual", true);
-      setText("");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert("Logged!", `Saved ${res.saved_expenses.length} expense(s) via ${res.sarvam_model_used}.`);
-      await onRefresh();
-    } catch {
-      const queued = await enqueueOfflineExpense(raw, "manual");
-      setOfflineCount(queued.length);
-      setText("");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-      Alert.alert(
-        "Saved Offline!",
-        `No connection right now — "${raw}" is safely queued (${queued.length} pending) and will sync when you tap the Offline banner!`
-      );
+      res = await mobileApi.parseText(raw, "manual", true, requestId);
+    } catch (e) {
+      if (e instanceof TypeError) {
+        // fetch itself failed (no network): queue it. HTTP errors are shown, not queued.
+        const queued = await enqueueOfflineExpense(raw, "manual", requestId);
+        setOfflineCount(queued.length);
+        setText("");
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        Alert.alert(
+          "Saved Offline!",
+          `No connection right now — "${raw}" is safely queued (${queued.length} pending) and will sync when you tap the Offline banner!`
+        );
+      } else {
+        Alert.alert("Could not log expense", (e as Error).message || "Please try again.");
+      }
     } finally {
       setBusy(null);
     }
+    if (!res) return;
+    setText("");
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    Alert.alert("Logged!", `Saved ${res.saved_expenses.length} expense(s) via ${res.sarvam_model_used}.`);
+    // Outside the try: a refresh failure after a successful save must not queue the entry again.
+    await onRefresh().catch(() => {});
   }
 
   async function toggleMic() {

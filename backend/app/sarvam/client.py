@@ -15,9 +15,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import re
+import threading
 from collections import OrderedDict
 from collections.abc import AsyncIterator
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 import httpx
 from sarvamai import AsyncSarvamAI
@@ -85,6 +88,71 @@ def strip_json_fences(raw: str) -> str:
     return text
 
 
+# ── Cost guard: global daily call cap (in-process; run a single API worker) ──
+
+_IST = timezone(timedelta(hours=5, minutes=30))
+_daily_budget_lock = threading.Lock()
+_daily_budget: dict[str, Any] = {"date": None, "count": 0}
+
+
+class SarvamBudgetExceeded(RuntimeError):
+    """Raised when the server-wide SARVAM_DAILY_CALL_CAP is reached for the current IST day."""
+
+
+def reset_daily_budget() -> None:
+    with _daily_budget_lock:
+        _daily_budget["date"] = None
+        _daily_budget["count"] = 0
+
+
+def _ist_today() -> date:
+    return datetime.now(_IST).date()
+
+
+def charge_daily_budget(calls: int = 1) -> None:
+    """Count one paid Sarvam call against today's (IST) cap; raise once the cap is reached.
+
+    A cap of 0 or less disables the guard.
+    """
+    cap = get_settings().sarvam_daily_call_cap
+    today = _ist_today()
+    with _daily_budget_lock:
+        if _daily_budget["date"] != today:
+            _daily_budget["date"] = today
+            _daily_budget["count"] = 0
+        if cap > 0 and _daily_budget["count"] + calls > cap:
+            raise SarvamBudgetExceeded(f"Daily Sarvam call cap of {cap} reached; try again tomorrow (IST).")
+        _daily_budget["count"] += calls
+
+
+def daily_budget_exhausted() -> bool:
+    cap = get_settings().sarvam_daily_call_cap
+    with _daily_budget_lock:
+        return cap > 0 and _daily_budget["date"] == _ist_today() and _daily_budget["count"] >= cap
+
+
+# ── Bounded retries for idempotent HTTP calls ────────────────────────────────
+
+RETRY_MAX_ATTEMPTS = 3
+RETRY_STATUS_CODES = frozenset({429, 502, 503, 504})
+RETRY_BACKOFF_SECONDS = (0.5, 1.0)
+RETRY_AFTER_CAP_SECONDS = 5.0
+
+
+async def _retry_sleep(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
+def _retry_delay(attempt: int, retry_after: str | None) -> float:
+    if retry_after:
+        try:
+            return min(RETRY_AFTER_CAP_SECONDS, max(0.0, float(retry_after)))
+        except ValueError:
+            pass
+    base = RETRY_BACKOFF_SECONDS[min(attempt - 1, len(RETRY_BACKOFF_SECONDS) - 1)]
+    return base + random.uniform(0, base / 2)
+
+
 class SarvamGateway:
     """Async client for all 100% Sarvam AI models used in Kanjoos-e-Azam."""
 
@@ -126,6 +194,29 @@ class SarvamGateway:
         if json_body:
             headers["Content-Type"] = "application/json"
         return headers
+
+    async def _request_with_retry(self, method: str, url: str, *, timeout: float, **kwargs: Any) -> httpx.Response:
+        """Idempotent Sarvam HTTP call: at most 3 attempts on connect/read timeouts and 429/502/503/504,
+        with 0.5 s and 1 s jittered backoff (Retry-After honoured up to 5 s). Every attempt is charged
+        against the daily cap. Non-retryable errors raise immediately via `raise_for_status()`.
+        """
+        attempt = 0
+        while True:
+            attempt += 1
+            charge_daily_budget()
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    resp = await client.request(method, url, **kwargs)
+            except (httpx.ConnectError, httpx.ReadTimeout):
+                if attempt >= RETRY_MAX_ATTEMPTS:
+                    raise
+                await _retry_sleep(_retry_delay(attempt, None))
+                continue
+            if resp.status_code in RETRY_STATUS_CODES and attempt < RETRY_MAX_ATTEMPTS:
+                await _retry_sleep(_retry_delay(attempt, resp.headers.get("Retry-After")))
+                continue
+            resp.raise_for_status()
+            return resp
 
     # ── 0. Pronunciation Dictionary (Custom Indian Fintech / Transit Words) ──
 
@@ -221,14 +312,14 @@ class SarvamGateway:
         if response_format:
             payload["response_format"] = response_format
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/v2/chat/completions",
-                headers=self._bearer_headers(),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/v2/chat/completions",
+            timeout=timeout,
+            headers=self._bearer_headers(),
+            json=payload,
+        )
+        data = resp.json()
 
         choice = data["choices"][0]["message"]
         return {
@@ -322,14 +413,14 @@ class SarvamGateway:
             },
         }
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/v2/systemone",
-                headers=self._subkey_headers(json_body=True),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/v2/systemone",
+            timeout=timeout,
+            headers=self._subkey_headers(json_body=True),
+            json=payload,
+        )
+        data = resp.json()
 
         answers = data.get("answers", {})
         cat = answers.get("category", {})
@@ -368,15 +459,15 @@ class SarvamGateway:
             "language_code": language_code,
         }
         files = {"file": (filename, audio_bytes, content_type)}
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/speech-to-text",
-                headers=self._subkey_headers(json_body=False),
-                data=form_data,
-                files=files,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/speech-to-text",
+            timeout=timeout,
+            headers=self._subkey_headers(json_body=False),
+            data=form_data,
+            files=files,
+        )
+        data = resp.json()
 
         return {
             "transcript": (data.get("transcript") or "").strip(),
@@ -394,6 +485,7 @@ class SarvamGateway:
     ):
         """Return an async context manager for Sarvam `dictate_streaming` WebSocket."""
         sdk = self._sdk()
+        charge_daily_budget()
         return sdk.dictate_streaming.connect(
             language_code=normalize_dictate_language(language_code),
             mode=mode if mode in {"transcribe", "verbatim", "translit", "codemix"} else "codemix",
@@ -434,6 +526,7 @@ class SarvamGateway:
             return {**cached, "cached": True}
 
         sdk = self._sdk()
+        charge_daily_budget()
         kwargs: dict[str, Any] = {
             "text": trimmed,
             "language_code": effective_lang,
@@ -493,6 +586,7 @@ class SarvamGateway:
         model, speaker, effective_lang, _ = resolve_tts_config(language_code, persona, prefer_v4_flash=True)
         dict_id = await self._resolve_dict_id(use_pronunciation_dict)
         sdk = self._sdk()
+        charge_daily_budget()
 
         kwargs: dict[str, Any] = {
             "text": trimmed,
@@ -538,6 +632,7 @@ class SarvamGateway:
         model, speaker, effective_lang, _ = resolve_tts_config(language_code, persona, prefer_v4_flash=True)
         dict_id = await self._resolve_dict_id(use_pronunciation_dict)
         sdk = self._sdk()
+        charge_daily_budget()
 
         async with sdk.text_to_speech_streaming.connect(model=model, send_completion_event="true") as ws:
             await ws.configure(
@@ -603,14 +698,14 @@ class SarvamGateway:
         if use_mayura:
             payload["mode"] = mode
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/translate",
-                headers=self._subkey_headers(json_body=True),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/translate",
+            timeout=timeout,
+            headers=self._subkey_headers(json_body=True),
+            json=payload,
+        )
+        data = resp.json()
 
         result = {
             "translated_text": data.get("translated_text", text),
@@ -627,14 +722,14 @@ class SarvamGateway:
     async def identify_language(self, text: str, *, timeout: float = 15.0) -> dict[str, Any]:
         if not self.is_configured:
             raise RuntimeError("SARVAM_API_KEY is not configured")
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/text-lid",
-                headers=self._subkey_headers(json_body=True),
-                json={"input": text[:1000]},
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/text-lid",
+            timeout=timeout,
+            headers=self._subkey_headers(json_body=True),
+            json={"input": text[:1000]},
+        )
+        data = resp.json()
 
         # Sarvam /text-lid covers the core 11 languages; gracefully identify extended Indic scripts when null
         if not data.get("language_code"):
@@ -662,18 +757,18 @@ class SarvamGateway:
     ) -> dict[str, Any]:
         if not self.is_configured:
             raise RuntimeError("SARVAM_API_KEY is not configured")
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{self._base_url}/transliterate",
-                headers=self._subkey_headers(json_body=True),
-                json={
-                    "input": text[:1000],
-                    "source_language_code": source_language_code,
-                    "target_language_code": target_language_code,
-                },
-            )
-            resp.raise_for_status()
-            return resp.json()
+        resp = await self._request_with_retry(
+            "POST",
+            f"{self._base_url}/transliterate",
+            timeout=timeout,
+            headers=self._subkey_headers(json_body=True),
+            json={
+                "input": text[:1000],
+                "source_language_code": source_language_code,
+                "target_language_code": target_language_code,
+            },
+        )
+        return resp.json()
 
     # ── 7. Receipt & UPI Screenshot OCR (Sarvam Vision Document AI) ──────────
 
@@ -688,6 +783,7 @@ class SarvamGateway:
         """Submit an image/PDF bill to Sarvam Document AI Extract and poll for structured JSON."""
         if not self.is_configured:
             raise RuntimeError("SARVAM_API_KEY is not configured")
+        charge_daily_budget()
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             create_resp = await client.post(
@@ -738,8 +834,9 @@ class SarvamGateway:
         gender: str = "male",
         content_type: str = "audio/wav",
     ) -> dict[str, Any]:
-        """Create a consent-verified custom voice via Sarvam Voice Cloning SDK."""
+        """Create a consent-verified custom voice via Sarvam Voice Cloning SDK (never retried: side effects)."""
         sdk = self._sdk()
+        charge_daily_budget()
         lang_short = language_code if "-" in language_code else "hi-IN"
         resp = await sdk.voice_cloning.create_voice(
             file=(filename, audio_bytes, content_type),
@@ -764,6 +861,7 @@ class SarvamGateway:
         language_code: str = "hi-IN",
     ) -> dict[str, Any]:
         sdk = self._sdk()
+        charge_daily_budget()
         resp = await sdk.voice_cloning.convert(
             text=text.strip()[:1200],
             voice_id=voice_id,
@@ -804,6 +902,7 @@ class SarvamGateway:
         target_language_code: str,
     ) -> dict[str, Any]:
         sdk = self._sdk()
+        charge_daily_budget()
         src = "or-IN" if source_language_code == "od-IN" else source_language_code
         tgt = "or-IN" if target_language_code == "od-IN" else target_language_code
         resp = await sdk.document_translation.create(

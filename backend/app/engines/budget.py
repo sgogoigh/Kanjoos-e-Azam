@@ -4,12 +4,25 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterable
 
 from app.models import Expense, User
 
 IST_OFFSET_HOURS = 5.5
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _ist_today() -> date:
+    return datetime.now(IST).date()
+
+
+def _ist_date(value: datetime | date) -> date:
+    """Calendar date in IST; naive datetimes (SQLite) are treated as UTC."""
+    if not isinstance(value, datetime):
+        return value
+    aware = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return aware.astimezone(IST).date()
 
 KANJOOS_RANKS: list[tuple[int, str]] = [
     (1500, "Kanjoos-e-Azam"),
@@ -48,7 +61,7 @@ def compute_daily_budget(
     as_of_date: date | None = None,
 ) -> dict:
     """Compute Dynamic Daily Safe-to-Spend using personal share amounts (excluding friend Udhaar)."""
-    today = as_of_date or datetime.now(timezone.utc).date()
+    today = as_of_date or _ist_today()
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     days_remaining_inclusive = max(1, days_in_month - today.day + 1)
 
@@ -69,7 +82,7 @@ def compute_daily_budget(
         exp_dt = exp.occurred_at
         if exp_dt is None:
             continue
-        exp_date = exp_dt.date() if isinstance(exp_dt, datetime) else exp_dt
+        exp_date = _ist_date(exp_dt)
         if exp_date.year != today.year or exp_date.month != today.month:
             continue
 

@@ -11,15 +11,41 @@ from fastapi.responses import StreamingResponse
 from sarvamai.types import DictateAudioInput, DictateConfigUpdate, DictateEnd, DictateFlush, DictateStreamingVocabularyEntry
 from sqlalchemy.orm import Session
 
-from app.auth.security import get_current_user
+from app.auth.security import decode_ws_ticket, get_current_user
 from app.database import get_db
 from app.engines.coach import run_voice_coach_turn
 from app.models import Expense, GoalJar, UdhaarSplit, User
-from app.sarvam.client import sarvam_gateway
+from app.ratelimit import (
+    MAX_AUDIO_UPLOAD_BYTES,
+    WS_CLOSE_RATE_LIMITED,
+    WS_CLOSE_TOO_BIG,
+    WS_CLOSE_UNAUTHORIZED,
+    WSAudioBudget,
+    check_sarvam_quota,
+    read_upload_capped,
+    sarvam_user_quota,
+)
+from app.sarvam.client import SarvamBudgetExceeded, daily_budget_exhausted, sarvam_gateway
 from app.sarvam.languages import PERSONA_SPEAKER_CONFIG, SUPPORTED_LANGUAGES
 from app.schemas import CoachChatRequest, TranslateRequest, TTSRequest
 
 router = APIRouter(prefix="/api", tags=["coach-sarvam"])
+
+
+async def accept_ws_with_ticket(websocket: WebSocket, ticket: str | None) -> str | None:
+    """Accept, then authenticate a WebSocket via a 60 s ticket (POST /api/auth/ws-ticket).
+
+    Closes with 4401 (missing/invalid ticket) or 4429 (per-user rate limit) and returns None.
+    """
+    await websocket.accept()
+    user_id = decode_ws_ticket(ticket)
+    if not user_id:
+        await websocket.close(code=WS_CLOSE_UNAUTHORIZED, reason="Missing or invalid WebSocket ticket")
+        return None
+    if check_sarvam_quota(user_id) is not None:
+        await websocket.close(code=WS_CLOSE_RATE_LIMITED, reason="Rate limit exceeded")
+        return None
+    return user_id
 
 
 @router.get("/sarvam/languages")
@@ -45,32 +71,36 @@ def get_personas():
 
 
 @router.get("/sarvam/pronunciation-dictionary")
-async def get_pronunciation_dictionary():
+async def get_pronunciation_dictionary(user: User = Depends(sarvam_user_quota)):
     return await sarvam_gateway.get_pronunciation_dictionary_info()
 
 
 @router.post("/sarvam/pronunciation-dictionary/sync")
-async def sync_pronunciation_dictionary():
+async def sync_pronunciation_dictionary(user: User = Depends(sarvam_user_quota)):
     return await sarvam_gateway.ensure_pronunciation_dictionary(force_sync=True)
 
 
 @router.post("/sarvam/tts")
-async def synthesize_speech(body: TTSRequest):
+async def synthesize_speech(body: TTSRequest, user: User = Depends(sarvam_user_quota)):
     if not sarvam_gateway.is_configured:
         raise HTTPException(status_code=503, detail="SARVAM_API_KEY not configured")
     try:
         return await sarvam_gateway.text_to_speech(
             body.text, language_code=body.language_code, persona=body.persona
         )
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Bulbul TTS failed: {exc}") from exc
 
 
 @router.post("/sarvam/tts/stream")
-async def synthesize_speech_stream(body: TTSRequest):
+async def synthesize_speech_stream(body: TTSRequest, user: User = Depends(sarvam_user_quota)):
     """Stream low-latency MP3 audio chunks via Sarvam `bulbul:v4-flash` / `bulbul:v3` + Pronunciation Dictionary."""
     if not sarvam_gateway.is_configured:
         raise HTTPException(status_code=503, detail="SARVAM_API_KEY not configured")
+    if daily_budget_exhausted():
+        raise HTTPException(status_code=429, detail="Daily Sarvam call cap reached; try again tomorrow (IST).")
 
     async def _gen():
         async for chunk in sarvam_gateway.text_to_speech_stream_chunks(
@@ -82,9 +112,10 @@ async def synthesize_speech_stream(body: TTSRequest):
 
 
 @router.websocket("/sarvam/ws/tts")
-async def websocket_tts_stream(websocket: WebSocket):
+async def websocket_tts_stream(websocket: WebSocket, ticket: str | None = Query(default=None)):
     """Real-time WebSocket TTS proxy backed by Sarvam `text_to_speech_streaming` + Pronunciation Dictionary."""
-    await websocket.accept()
+    if not await accept_ws_with_ticket(websocket, ticket):
+        return
     if not sarvam_gateway.is_configured:
         await websocket.send_json({"type": "error", "detail": "SARVAM_API_KEY not configured"})
         await websocket.close()
@@ -117,6 +148,7 @@ async def websocket_dictate_stream(
     websocket: WebSocket,
     language_code: str = Query(default="auto"),
     mode: str = Query(default="codemix"),
+    ticket: str | None = Query(default=None),
 ):
     """Real-time WebSocket dictation proxy backed by Sarvam `dictate_streaming`.
 
@@ -129,8 +161,13 @@ async def websocket_dictate_stream(
     - `{"event": "transcript.final", "text": "..."}`
     - `{"event": "dictation.final", "text": "..."}`
     - `{"event": "output.final", "text": "..."}`
+
+    Auth: `?ticket=` from POST /api/auth/ws-ticket (close 4401 otherwise). A session is closed with
+    1009 after 10 MiB of audio or 300 s.
     """
-    await websocket.accept()
+    if not await accept_ws_with_ticket(websocket, ticket):
+        return
+    audio_budget = WSAudioBudget()
     if not sarvam_gateway.is_configured:
         await websocket.send_json({"event": "error", "detail": "SARVAM_API_KEY not configured"})
         await websocket.close()
@@ -187,6 +224,10 @@ async def websocket_dictate_stream(
                         await sarvam_ws.end(DictateEnd())
                         break
                     if msg.get("bytes") is not None:
+                        if not audio_budget.add(len(msg["bytes"])):
+                            await sarvam_ws.end(DictateEnd())
+                            await websocket.close(code=WS_CLOSE_TOO_BIG, reason="Audio session limit reached")
+                            break
                         b64 = base64.b64encode(msg["bytes"]).decode("ascii")
                         await sarvam_ws.send_audio(DictateAudioInput(audio=b64))
                     elif msg.get("text") is not None:
@@ -195,6 +236,10 @@ async def websocket_dictate_stream(
                         data = json.loads(msg["text"])
                         t = data.get("type")
                         if t == "audio" and data.get("audio"):
+                            if not audio_budget.add(len(data["audio"]) * 3 // 4):
+                                await sarvam_ws.end(DictateEnd())
+                                await websocket.close(code=WS_CLOSE_TOO_BIG, reason="Audio session limit reached")
+                                break
                             await sarvam_ws.send_audio(DictateAudioInput(audio=data["audio"]))
                         elif t == "flush":
                             await sarvam_ws.flush(DictateFlush())
@@ -229,7 +274,7 @@ async def websocket_dictate_stream(
 
 
 @router.post("/sarvam/translate")
-async def translate_text(body: TranslateRequest):
+async def translate_text(body: TranslateRequest, user: User = Depends(sarvam_user_quota)):
     if not sarvam_gateway.is_configured:
         raise HTTPException(status_code=503, detail="SARVAM_API_KEY not configured")
     try:
@@ -239,6 +284,8 @@ async def translate_text(body: TranslateRequest):
             source_language_code=body.source_language_code,
             codemix=body.codemix,
         )
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam translation failed: {exc}") from exc
 
@@ -246,7 +293,7 @@ async def translate_text(body: TranslateRequest):
 @router.post("/coach/chat")
 async def coach_chat(
     body: CoachChatRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(sarvam_user_quota),
     db: Session = Depends(get_db),
 ):
     expenses = db.query(Expense).filter(Expense.user_id == user.id).all()
@@ -267,10 +314,10 @@ async def coach_chat(
 async def coach_voice(
     file: UploadFile = File(...),
     language_code: str | None = Form(default=None),
-    user: User = Depends(get_current_user),
+    user: User = Depends(sarvam_user_quota),
     db: Session = Depends(get_db),
 ):
-    audio_bytes = await file.read()
+    audio_bytes = await read_upload_capped(file, MAX_AUDIO_UPLOAD_BYTES, "Audio upload")
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio upload")
     lang = language_code or user.preferred_language or "hi-IN"
@@ -283,6 +330,8 @@ async def coach_voice(
             mode=mode,
             content_type=file.content_type or "audio/webm",
         )
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Saaras STT failed: {exc}") from exc
 

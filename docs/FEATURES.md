@@ -79,3 +79,19 @@ This document is the single source of truth for **what features Kanjoos-e-Azam s
 | **F-34** | **Bilingual Receipt Warranty & Tax Vault** | Stores electronics warranties (with expiry countdown), 80D medical & HRA rent receipts + 1-tap 22-language Sarvam translation | Supported | Supported | `[x]` |
 | **F-35** | **WhatsApp/Telegram Bot Bridge & Live Call Munim-ji** | Real WhatsApp Cloud & Telegram webhooks + interactive simulator + Full-Duplex `WS /api/sarvam/ws/call-munimji` voice call | Supported | Supported | `[x]` |
 | **F-36** | **24-Hour "Pause & Cool-Off" Vault (Anti-Impulse Cart Blocker)** | Parks tempting Amazon/Myntra/Flipkart/Instamart buys until 10 AM IST next day (with `sarvam-prism` regret score + `bulbul` voice check-in + mobile push alert); resisting drops full amount into Goal Jar (+50 XP) | Supported | Supported (`expo-notifications`) | `[x]` |
+
+## Behaviour Changes — Security & Correctness Fixes (2026-12-30)
+
+| Feature | Change |
+| :--- | :--- |
+| **F-01** Sign-in | Instant Demo only for `@kanjoos.app` (shared sandbox accounts, `DEMO_LOGIN_ENABLED` to turn off); Google-linked accounts must use Google; web OAuth token arrives in the URL fragment |
+| **F-07 / F-09 / F-10** Capture | `Rs 1,200` and `1,00,000` parse as one amount; credit/refund/cashback/OTP SMS are not logged; `withdrawn` counts as a debit; spaced card/Aadhaar numbers redacted |
+| **F-13** Safe-to-Spend | Day/month boundaries follow IST |
+| **F-21** Food MCP | Only server-configured MCP URLs; OAuth callback does not mark a provider live (sandbox remains the data source) |
+| **F-23** Voice coach & voice routes | Sign-in required on TTS/translate/pronunciation routes; per-user limit (20/min default) and server daily cap answer 429; audio uploads capped at 10 MiB; live sockets use a 60 s ticket |
+| **F-28** Offline queue | Queues only on network failure, retries with an idempotency id (never double-saves), keeps items added during a sync |
+| **F-29** Splitwise | Live sync uses only the user's own key (server key only in development); a failed live sync imports nothing; live expenses keep their dates; group splits accept only members and split in exact paise |
+| Cool-Off Vault | "Resisted" (+50 XP) only after the unlock time (409 before); "Bought" still allowed early |
+| Statements & bank audit | Email goes only to your own address (demo accounts: preview only); preview HTML escaped and sandboxed; CSV formula cells neutralised; each logged expense matches at most one bank row |
+| Bots (WhatsApp/Telegram) | Real webhooks need their secret (503 until configured) and only log for linked chats/phones; the in-app simulator is unchanged |
+| Voice cloning | Disabled on shared demo accounts |

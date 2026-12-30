@@ -67,6 +67,30 @@ This document tracks **every test suite, edge-case matrix, live Sarvam AI integr
 - [x] `mayura:v1` (`code-mixed`) + `sarvam-translate:v1` (Tamil/Kannada/Bengali) translation
 - [x] `text-lid` language + script identification
 
+
+### Security & Correctness Fix Tests (`backend/tests/test_fix_*.py`, added 2026-12-30)
+
+99 offline tests; each fix has a reject test and a green control, and each named test was confirmed to go red when
+its fix is reverted (mutation check). No test sleeps or touches the network: Sarvam calls use `httpx.MockTransport`
+or a fake SDK, and `conftest.py` blanks every external key for non-`live_sarvam` tests.
+
+| File | Tests | Covers |
+| :--- | :---: | :--- |
+| `test_fix_auth.py` | 10 | C1 demo sign-in only for `@kanjoos.app`, never Google-linked, flag off = 403, no voice clone on demo; M2 production secret guard; M7 Google web redirect uses `#token=`, mobile deep link unchanged |
+| `test_fix_webhooks.py` | 7 | C2 webhooks 503 without secret, 403 on bad secret/signature/tampered body, unknown chat/phone writes nothing, linked chat/phone logs 2 expenses |
+| `test_fix_statement.py` | 10 | C3 HTML escaping (merchant, description, line items, name, city, roast); M6 CSV formula neutralising, one expense per bank row, empty Debit not counted, Amount-only CSVs; H3 foreign recipient 403 / own address 200; C1 demo account never opens SMTP |
+| `test_fix_parser.py` | 15 | H1 `1,200` / `1,00,000` / `1,234,567`, comma-space items still split, `Rs`/`Rs.`/`INR`/`₹` prefixes; M3 credits, refunds, cashback, OTP lines skipped, `withdrawn` parsed, mixed SMS batch; M4 spaced/dashed card + Aadhaar redaction, short amounts untouched |
+| `test_fix_cooloff_groups.py` | 7 | M1 resist before unlock = 409 with no XP, after unlock (naive UTC) succeeds, bought allowed early; M5 non-member payer/split = 400, 100/3 shares sum to 100.00, `You` alias |
+| `test_fix_budget_ist.py` | 4 | H7 00:30 IST counts as today, 23:30 IST stays in the previous month, naive datetime = UTC, default "today" is IST |
+| `test_fix_food_splitwise.py` | 11 | H4 MCP URL allowlist (incl. metadata IP) and use-time guard; M7 OAuth code not stored; H5 server key never used for users outside development; H6 failed/keyless live sync imports nothing; N2 live dates kept, sandbox gets now |
+| `test_fix_sarvam_retry.py` | 11 | M8 503→200 retried, connect error retried, gives up after 3, `Retry-After` capped at 5 s, 400 not retried, voice clone not retried; H2(4) daily cap, IST day reset, cap blocks before network, retries charged, unconfigured calls not charged |
+| `test_fix_sarvam_routes.py` | 17 | H2 401 on the 5 paid HTTP routes, 20/min limit + `Retry-After`, per-user limit, sliding window, 413 on >10 MiB audio and >8 MiB receipts; WS tickets: 4401 without/with bad, expired, forged or access-token ticket on all 3 sockets, valid ticket passes, WS opens rate limited (4429), legacy `?token=` only on call-munimji until 2027-01-31, audio budget |
+| `test_fix_idempotency.py` | 5 | H8 same `client_request_id` saves once (`duplicates_skipped == 2`), no id = unchanged, ids scoped per user, invalid ids 422 |
+| `test_fix_ready.py` | 2 | A1 `/ready` 200 with DB, 503 when the DB is unreachable (`/health` stays 200) |
+
+Offline command (keys blanked as an extra guard):
+`cd backend && .venv/Scripts/python -m pytest -q -p no:cacheprovider -m "not live_sarvam"`
+
 ---
 
 ## 3. Tracked Test Execution Log
@@ -86,3 +110,4 @@ This document tracks **every test suite, edge-case matrix, live Sarvam AI integr
 | **#10** | 2026-12-27 10:50 | `f653c2f` → `1b283b5` | Sprint 2 Offline Suite (`42`) + Sprint 2 Live Sarvam (`6`: 22-lang full UI localization + bilingual vault) + `web/` `next build` + `mobile/` `tsc --noEmit` | **42/42 offline + 6/6 live Sprint 2 + Web/Mobile Builds PASS** | Verified F2–F9 engines (minimal-transfer Splitwise + `upi://pay`, Subscription ROI verdicts, Purpose-Annotated Statement HTML/CSV + Bank CSV audit, Chillar round-up edge cases & Sale Shield, Voice Clone consent guard, Vault expiry & live Tamil→English Sarvam translation, WhatsApp/Telegram webhooks, and live full 59-key UI translation + disk caching across Tamil `ta-IN`, Bengali `bn-IN`, Kannada `kn-IN`, Marathi `mr-IN`, Assamese `as-IN` in `16.14s`). Web `next build` 142 kB (0 errors), Mobile `tsc --noEmit` 0 errors. Total suite: **111 automated pytest cases** (`42` offline + `69` live Sarvam). |
 | **#11** | 2026-12-27 11:03 | `559df42` | Feature 1 (24-Hour Cool-Off Vault): Offline Suite (`44`) + Live Sarvam Prism & Bulbul Check-In (`1`) + `web/` `next build` + `mobile/` `tsc --noEmit` | **44/44 offline + Live Prism/Bulbul + Web/Mobile PASS** | Verified 10:00 AM IST unlock math, Goal Jar willpower deposit (+50 XP), double-resolve guard (`400`), conscious-buy expense logging, and live `sarvam-prism` scoring midnight Myntra sneakers > Apollo pharmacy medicine + live `bulbul` check-in audio (`3.63s`). Total automated suite: **114 pytest cases** (`44` offline + `70` live Sarvam). |
 | **#12** | 2026-12-27 11:30 | Current commit | Modern Bahi-Khata Redesign, Light/Dark Mode, Segregated Preferences/Settings & Reset APIs (`45` offline + `web/` `next build` + `mobile/` `tsc --noEmit`) | **45/45 offline + Web Build + Mobile TS PASS** | Verified `POST /api/auth/reset` across all 3 segregated scopes (`preferences` preserves expenses, `expenses` preserves preferences/goals, `full` resets onboarding cleanly) + full Next.js production build & Expo TypeScript check (**115 total automated pytest cases**). |
+| **#13** | 2026-12-30 | Uncommitted (on `946f522`) | Security & correctness fixes (C1-C3, H1-H8, M1-M8, N1, N2, A1): offline suite (`144`) + `web/` `tsc --noEmit` + `next build` (default and `NEXT_OUTPUT_EXPORT=1`) + `mobile/` `tsc --noEmit` | **144 / 0 / 0 offline + Web/Mobile PASS** | Baseline before the fixes: 45 offline. 99 new tests in 11 `test_fix_*.py` files; 22 mutation checks (one per fix) all went red. Run with every external key blank; the 70 `live_sarvam` tests were not run. Total collected: **214** (`144` offline + `70` live). |

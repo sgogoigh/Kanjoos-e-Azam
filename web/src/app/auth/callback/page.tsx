@@ -9,8 +9,11 @@ function CallbackHandler() {
   const params = useSearchParams();
 
   useEffect(() => {
-    const token = params.get("token");
+    // The API returns the token in the URL fragment (never sent to servers); the query is a fallback.
+    const hashToken = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
+    const token = hashToken || params.get("token");
     if (token) {
+      window.history.replaceState(null, "", window.location.pathname);
       setStoredToken(token);
     }
     router.replace("/");

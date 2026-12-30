@@ -74,11 +74,15 @@ Because **a website is fastest to iterate and demo** while **realistic daily exp
 ### Live Google OAuth Flow
 1. Frontend initiates `GET /api/auth/google/login` -> Backend generates a cryptographically signed CSRF `state` token and redirects to Google's OAuth 2.0 consent endpoint (`https://accounts.google.com/o/oauth2/v2/auth`) requesting `openid email profile`.
 2. Google redirects back to `GET /api/auth/google/callback?code=...&state=...`.
-3. Backend validates `state`, exchanges `code` at `https://oauth2.googleapis.com/token`, verifies the ID token / userinfo payload, upserts the `User` row by `google_sub` / `email`, mints a signed **HS256 JWT** (`JWT_SECRET`), and redirects to `${FRONTEND_URL}/auth/callback?token=...` (and sets an `HttpOnly` cookie for same-origin use).
+3. Backend validates `state`, exchanges `code` at `https://oauth2.googleapis.com/token`, verifies the ID token / userinfo payload, upserts the `User` row by `google_sub` / `email`, mints a signed **HS256 JWT** (`JWT_SECRET`), and redirects to `${FRONTEND_URL}/auth/callback#token=...` (token in the URL fragment so it never reaches the web host's logs or `Referer`; the callback page reads the fragment first, then the query) and sets an `HttpOnly` cookie for same-origin use.
 4. **Mobile Deep-Link Support:** When initiated from Capacitor with `platform=mobile`, the callback redirects to `kanjoos://auth/callback?token=...`.
 
 ### Graceful Local / Demo Mode
 - When `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are not yet set in `.env`, the UI clearly shows the **Google Sign-In** button (indicating OAuth config status) alongside a **1-Click Instant Demo / Guest Sign-In** (`POST /api/auth/demo`) that issues the exact same real JWT so every feature works locally without blocking development.
+- Demo sign-in has no password, so it only accepts emails in `DEMO_EMAIL_DOMAIN` (default `kanjoos.app`) and never an account that has a `google_sub`; `DEMO_LOGIN_ENABLED=false` turns it off (403). Demo-domain accounts are shared sandboxes: voice cloning returns 403 and statements are preview-only.
+
+### WebSocket Tickets
+- `POST /api/auth/ws-ticket` (authenticated) returns a 60-second JWT with `type: "ws"`. The sockets `/api/sarvam/ws/tts`, `/ws/dictate` and `/ws/call-munimji` take it as `?ticket=` and close with `4401` when it is missing or invalid (an access token is refused), `4429` when the user is over `SARVAM_USER_RPM`, and `1009` after 10 MiB of audio or 300 s. `call-munimji` also accepts the legacy access token as `?token=` until 2027-01-31 for installed mobile builds.
 
 ---
 
@@ -105,6 +109,7 @@ Using SQLAlchemy 2.0 ORM with `DATABASE_URL` defaulting to `sqlite:///./kanjoos.
 
 ### 5.1 Daily Safe-to-Spend & Recalibration (`engines/budget.py`)
 - Computes days remaining in the current calendar month (inclusive of today, handling leap years and end-of-month edge cases).
+- Day and month boundaries are **IST** (UTC+05:30): "today" is the IST date and each expense is bucketed by its IST date; naive datetimes from SQLite are treated as UTC.
 - Effective spend uses `user_share_amount` (not full group bill `amount`) so Udhaar splits never distort personal budgets!
 - Formula:
   - `monthly_discretionary = max(0, monthly_income - fixed_bills_total - monthly_savings_target)`
@@ -149,6 +154,7 @@ Using SQLAlchemy 2.0 ORM with `DATABASE_URL` defaulting to `sqlite:///./kanjoos.
      - **Zomato MCP:** `https://mcp-server.zomato.com/mcp` (per-user OAuth bearer token via PKCE/OAuth flow exposed in `/api/food/mcp/oauth/{provider}`).
      - **Swiggy Builders Club MCP:** configurable `SWIGGY_MCP_URL` / `SWIGGY_INSTAMART_MCP_URL` (local loopback or hosted OAuth endpoint).
      - Dynamically discovers tool schemas (`session.list_tools()`), binds them to `sarvam-105b` tool-calling, executes `session.call_tool(...)`, and normalizes results into `FoodOption`.
+  - The backend only connects to the server-configured MCP URL for each provider (`ZOMATO_MCP_URL`, `SWIGGY_MCP_URL`, `SWIGGY_INSTAMART_MCP_URL`); `PATCH /api/food/mcp/{provider}` rejects any other `server_url` (SSRF guard). The OAuth callback verifies `state` but does not store the authorization code (token exchange is not implemented), so connections stay in sandbox.
   2. **`SandboxFoodAdapter`**: Toggleable per-user (default active until OAuth is linked, or manually switchable in UI at any time!). Uses identical tool schemas over rich realistic catalogs for Bengaluru, Delhi NCR, Mumbai, and Hyderabad — including **true landed cost** calculation:
      $$\text{Landed Cost} = \text{Base Item Price} + \text{Packaging} + \text{Delivery Fee} + \text{Platform Fee} + \text{GST (5\%)} - \text{Applicable Coupon}$$
 - **Alternative Ranking:** Filters dishes matching the user's craving with rating ≥ `min_rating` (default `4.1★`), sorts by true landed cost, compares Zomato vs. Swiggy side-by-side, and pairs them with a `sarvam-105b` **15-Minute Easy Home Recipe** (with per-serving ingredient cost in ₹ and step-by-step instructions ready for `bulbul` TTS!).
@@ -167,7 +173,12 @@ Using SQLAlchemy 2.0 ORM with `DATABASE_URL` defaulting to `sqlite:///./kanjoos.
 ## 6. Security, Privacy & Resilience
 
 - **Secret Hygiene:** `.env` is strictly gitignored; `config.py` reads `SARVAM_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `JWT_SECRET` without ever logging them.
-- **SMS Redaction:** Before parsing bank/UPI SMS text with Sarvam LLMs, regex redacts 10–16 digit account/card numbers (`A/c XX1234` -> `A/c [REDACTED]`) and OTPs.
+- **SMS Redaction:** Before parsing bank/UPI SMS text with Sarvam LLMs, regex redacts 10–16 digit account/card numbers (`A/c XX1234` -> `A/c [REDACTED]`), spaced/dashed card (4×4) and Aadhaar (3×4) numbers, and OTPs. Credit, refund, cashback and OTP SMS are never logged as spends.
+- **Paid Sarvam usage guards:** all paid Sarvam routes require sign-in; `app/ratelimit.py` keeps an in-process per-user sliding window (`SARVAM_USER_RPM`, 429 + `Retry-After`) and upload caps (10 MiB audio, 8 MiB receipts, 413); `sarvam/client.py` counts every paid call (retries included) against `SARVAM_DAILY_CALL_CAP` per IST day and raises `SarvamBudgetExceeded`, which routes map to 429 while the parser and coach fall back to heuristics. Both counters are per process, so run one API worker.
+- **Bounded retries:** idempotent Sarvam HTTP calls (chat, Prism, STT, translate, language ID, transliterate) make at most 3 attempts on connect/read timeouts and 429/502/503/504 with 0.5 s / 1 s jittered backoff (`Retry-After` honoured up to 5 s). Voice-clone creation, document jobs and receipt extraction are not retried.
+- **Webhooks fail closed:** Telegram requires `TELEGRAM_WEBHOOK_SECRET` in `X-Telegram-Bot-Api-Secret-Token`; WhatsApp requires `X-Hub-Signature-256` = HMAC-SHA256(`WHATSAPP_APP_SECRET`, raw body). Unset secret = 503, mismatch = 403, unknown sender = nothing written.
+- **Output safety:** statement HTML escapes every user and LLM value and renders in a `sandbox=""` iframe; CSV exports prefix `'` to text cells starting with `= + - @ \t \r`; statements are emailed only to the signed-in user's address.
+- **Production guard:** `APP_ENV=production` refuses the default `JWT_SECRET` (or one under 32 chars) and the default `WHATSAPP_VERIFY_TOKEN`, and disables the server-side Splitwise key fallback. `GET /ready` returns 200 only when the database answers.
 - **Latency & Graceful Degradation:**
   - TTS audio cache keyed by `(hash(text), lang, speaker, model)` avoids repeat Sarvam TTS calls for greetings, persona previews, and repeated nudges.
   - If any external API times out or is unreachable offline, deterministic heuristic fallbacks keep core expense logging, metro routing, and sandbox comparisons functional while surfacing clear status indicators.

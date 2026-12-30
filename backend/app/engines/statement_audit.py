@@ -9,6 +9,7 @@ spoken Monthly Money Roast powered by Sarvam AI.
 from __future__ import annotations
 
 import csv
+import html
 import io
 import smtplib
 from email.mime.application import MIMEApplication
@@ -21,6 +22,19 @@ from app.engines.budget import compute_daily_budget
 from app.models import Expense, User
 from app.sarvam.client import sarvam_gateway
 from app.sarvam.languages import LANGUAGE_MAP, PERSONA_SPEAKER_CONFIG
+
+
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value: str | None) -> str:
+    """Neutralise spreadsheet formula injection in free-text cells (prefix a single quote)."""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(_CSV_FORMULA_PREFIXES) else text
+
+
+def _esc(value: object) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
 
 
 def build_annotated_csv(expenses: list[Expense]) -> str:
@@ -45,14 +59,14 @@ def build_annotated_csv(expenses: list[Expense]) -> str:
         writer.writerow(
             [
                 e.occurred_at.strftime("%Y-%m-%d %H:%M") if e.occurred_at else "",
-                e.merchant,
-                e.description or f"{e.category} spend",
+                _csv_safe(e.merchant),
+                _csv_safe(e.description or f"{e.category} spend"),
                 e.category,
                 e.intent_tier,
                 round(e.amount, 2),
                 round(e.user_share_amount, 2),
                 round(e.convenience_fee_total or 0, 2),
-                items_str,
+                _csv_safe(items_str),
                 e.source_modality,
             ]
         )
@@ -66,15 +80,15 @@ def build_annotated_html_email(user: User, expenses: list[Expense], budget: dict
         items_note = ""
         if e.line_items:
             items_note = "<br/><small style='color:#6b655e;'>Items: " + ", ".join(
-                f"{li.item_name} (₹{int(li.price)} · {li.item_tier})" for li in e.line_items
+                f"{_esc(li.item_name)} (₹{int(li.price)} · {_esc(li.item_tier)})" for li in e.line_items
             ) + "</small>"
         tier_color = {"need": "#047857", "want": "#B45309", "impulse": "#BE123C"}.get(e.intent_tier, "#333")
         rows_html.append(
             f"<tr>"
             f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:12px;'>{dt}</td>"
-            f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:13px;'><strong>{e.merchant}</strong><br/>"
-            f"<span style='color:#444;'>{e.description or 'Personal spend'}</span>{items_note}</td>"
-            f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:12px;color:{tier_color};font-weight:700;'>{e.intent_tier.upper()}</td>"
+            f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:13px;'><strong>{_esc(e.merchant)}</strong><br/>"
+            f"<span style='color:#444;'>{_esc(e.description or 'Personal spend')}</span>{items_note}</td>"
+            f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:12px;color:{tier_color};font-weight:700;'>{_esc(e.intent_tier.upper())}</td>"
             f"<td style='padding:8px;border-bottom:1px solid #eae2d6;font-size:13px;text-align:right;font-weight:700;'>₹{int(e.user_share_amount)}</td>"
             f"</tr>"
         )
@@ -86,13 +100,13 @@ def build_annotated_html_email(user: User, expenses: list[Expense], budget: dict
           <div style="background:#122620;color:#fff;padding:22px;">
             <h2 style="margin:0;">₹ Kanjoos-e-Azam — Purpose-Annotated Spending Statement</h2>
             <p style="margin:6px 0 0;color:#A7F3D0;font-size:13px;">
-              Prepared for {user.name} ({user.city}) · Why you spent every rupee (not cryptic bank codes!)
+              Prepared for {_esc(user.name)} ({_esc(user.city)}) · Why you spent every rupee (not cryptic bank codes!)
             </p>
           </div>
           <div style="padding:20px;">
             <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:14px;margin-bottom:18px;">
               <strong style="color:#EA580C;">🎙️ Munim-ji Monthly Money Roast:</strong>
-              <p style="margin:6px 0 0;font-size:14px;">{roast_text}</p>
+              <p style="margin:6px 0 0;font-size:14px;">{_esc(roast_text)}</p>
             </div>
             <table style="width:100%;margin-bottom:18px;border-collapse:collapse;">
               <tr>
@@ -181,7 +195,9 @@ async def generate_and_email_statement(
     delivery_mode = "preview_ready"
     delivery_note = "SMTP not configured in .env — full HTML email preview & CSV download generated below!"
 
-    if settings.smtp_configured:
+    if settings.smtp_configured and settings.is_demo_email(user.email):
+        delivery_note = "Shared demo accounts get a preview only (no email is sent). HTML preview & CSV ready below."
+    elif settings.smtp_configured:
         try:
             msg = MIMEMultipart("mixed")
             msg["Subject"] = f"Kanjoos-e-Azam Annotated Spending Statement — ₹{int(budget['spent_month_total'])}"
@@ -221,11 +237,17 @@ def audit_bank_csv_with_purposes(csv_text: str, known_expenses: list[Expense]) -
     matched: list[dict[str, Any]] = []
     unmatched: list[dict[str, Any]] = []
     total_debits = 0.0
+    used_expense_ids: set[int] = set()  # each logged expense explains at most one bank row
+    headers = {str(h).strip().lower() for h in (reader.fieldnames or [])}
+    debit_col = "debit" if "debit" in headers else ("withdrawal" if "withdrawal" in headers else None)
 
     for row in reader:
         low_row = {str(k).strip().lower(): str(v or "").strip() for k, v in row.items()}
         narration = low_row.get("description") or low_row.get("narration") or low_row.get("particulars") or low_row.get("merchant") or "Bank Txn"
-        amt_raw = low_row.get("debit") or low_row.get("withdrawal") or low_row.get("amount") or "0"
+        # With a Debit/Withdrawal column, an empty cell means a credit row: never fall back to Amount.
+        amt_raw = low_row.get(debit_col, "") if debit_col else (low_row.get("amount") or "0")
+        if not amt_raw:
+            continue
         amt_clean = amt_raw.replace(",", "").replace("₹", "").replace("INR", "").strip()
         try:
             amt = float(amt_clean)
@@ -238,9 +260,12 @@ def audit_bank_csv_with_purposes(csv_text: str, known_expenses: list[Expense]) -
         # Match against Kanjoos logged expenses by amount (±₹2) and merchant keyword overlap
         best_match = None
         for exp in known_expenses:
+            if id(exp) in used_expense_ids:
+                continue
             if abs(exp.amount - amt) <= 2.0 or abs(exp.user_share_amount - amt) <= 2.0:
                 if any(tok in narration.lower() for tok in exp.merchant.lower().split() if len(tok) >= 3) or abs(exp.amount - amt) < 0.01:
                     best_match = exp
+                    used_expense_ids.add(id(exp))
                     break
 
         if best_match:

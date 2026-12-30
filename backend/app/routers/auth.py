@@ -9,8 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.security import (
+    WS_TICKET_TTL_SECONDS,
     build_google_authorize_url,
     create_access_token,
+    create_ws_ticket,
     exchange_google_code,
     get_current_user,
     verify_oauth_state,
@@ -111,7 +113,8 @@ async def google_callback(
     if state_data.get("platform") == "mobile":
         redirect_url = f"kanjoos://auth/callback?{urlencode({'token': token})}"
     else:
-        redirect_url = f"{settings.frontend_url.rstrip('/')}/auth/callback?{urlencode({'token': token})}"
+        # Fragment, not query: a fragment is never sent to the web host's logs or in Referer headers.
+        redirect_url = f"{settings.frontend_url.rstrip('/')}/auth/callback#{urlencode({'token': token})}"
 
     resp = RedirectResponse(url=redirect_url, status_code=302)
     resp.set_cookie("kanjoos_token", token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 7)
@@ -120,8 +123,19 @@ async def google_callback(
 
 @router.post("/demo", response_model=AuthResponse)
 def demo_sign_in(body: DemoAuthRequest, response: Response, db: Session = Depends(get_db)):
+    settings = get_settings()
+    if not settings.demo_login_enabled:
+        raise HTTPException(status_code=403, detail="Instant Demo sign-in is disabled on this server. Please sign in with Google.")
     email = body.email.strip().lower()
+    # Demo sign-in has no password, so it may only ever reach public demo-domain sandbox accounts.
+    if not settings.is_demo_email(email):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Instant Demo sign-in only accepts @{settings.demo_email_domain} sandbox emails. Please sign in with Google.",
+        )
     user = db.query(User).filter(User.email == email).first()
+    if user and user.google_sub:
+        raise HTTPException(status_code=403, detail="This account is linked to Google. Please sign in with Google.")
     if not user:
         user = User(email=email, name=body.name.strip() or "Kanjoos User")
         db.add(user)
@@ -139,6 +153,12 @@ def demo_sign_in(body: DemoAuthRequest, response: Response, db: Session = Depend
         user=_serialize_user(user),
         google_oauth_configured=get_settings().google_oauth_configured,
     )
+
+
+@router.post("/ws-ticket")
+def issue_ws_ticket(user: User = Depends(get_current_user)) -> dict:
+    """Exchange the session token for a 60-second WebSocket ticket (`?ticket=` on /api/sarvam/ws/*)."""
+    return {"ticket": create_ws_ticket(user.id), "expires_in": WS_TICKET_TTL_SECONDS}
 
 
 @router.get("/me", response_model=UserProfileOut)

@@ -73,7 +73,9 @@ def normalize_indian_slang(text: str) -> str:
 
 def redact_sensitive_sms(text: str) -> str:
     """Redact bank account numbers, card digits, and OTPs before storing or sending to LLMs."""
-    redacted = re.sub(r"(?i)\b(a/c|acct|account|card)\s*(?:no\.?\s*)?(?:x+|\*+)?\d{3,16}\b", r"\1 [REDACTED]", text)
+    # Spaced/dashed card (4x4) and Aadhaar (3x4) numbers, e.g. "4111 1111 1111 1111", "1234-5678-9012"
+    redacted = re.sub(r"\b\d{4}(?:[ -]\d{4}){2,3}\b", "[REDACTED]", text)
+    redacted = re.sub(r"(?i)\b(a/c|acct|account|card)\s*(?:no\.?\s*)?(?:x+|\*+)?\d{3,16}\b", r"\1 [REDACTED]", redacted)
     redacted = re.sub(r"(?i)\b(?:xx+|\*\*+)\d{3,6}\b", "[REDACTED]", redacted)
     redacted = re.sub(r"\b\d{10,16}\b", "[REDACTED]", redacted)
     redacted = re.sub(r"(?i)\b(otp(?:\s+is)?[:\s]+)\d{4,8}\b", r"\1[REDACTED]", redacted)
@@ -130,6 +132,21 @@ def classify_line_item_tier(item_name: str) -> str:
     return "want"
 
 
+SMS_SKIP_RE = re.compile(r"(?i)\b(otp|one time password|credited|refund(?:ed)?|received|cashback|offer|promo|get up to|loan approved)\b")
+SMS_OTP_RE = re.compile(r"(?i)\b(otp|one time password)\b")
+CREDIT_CLAUSE_RE = re.compile(r"(?i)\b(credited|refund(?:ed)?|cashback)\b")
+DEBIT_WORD_RE = re.compile(r"(?i)\bdebited\b")
+# Grouping commas inside one number: Indian "1,00,000" and Western "1,234,567" (final 3-digit group required)
+GROUPED_NUMBER_RE = re.compile(r"\b\d{1,3}(?:,\d{2})*(?:,\d{3})+\b")
+
+
+def _sms_line_is_skipped(line: str) -> bool:
+    """OTP lines always skip (the real debit SMS follows); credits/promos skip unless they say 'debited'."""
+    if SMS_OTP_RE.search(line):
+        return True
+    return bool(SMS_SKIP_RE.search(line)) and "debited" not in line.lower()
+
+
 def parse_sms_batch(raw_text: str) -> list[ParsedExpenseCandidate]:
     """Deterministically parse Indian bank/UPI debit SMS alerts, skipping OTPs, promos & credits."""
     redacted = redact_sensitive_sms(raw_text)
@@ -137,13 +154,11 @@ def parse_sms_batch(raw_text: str) -> list[ParsedExpenseCandidate]:
     lines = [ln.strip() for ln in re.split(r"[\r\n]+", redacted) if ln.strip()]
 
     debit_re = re.compile(
-        r"(?i)(?:debited|spent|paid|sent|purchase|txn)\b.*?(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.\d{1,2})?)|"
-        r"(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.\d{1,2})?)\s*(?:debited|spent|paid|sent|deducted)"
+        r"(?i)(?:debited|withdrawn|spent|paid|sent|purchase|txn)\b.*?(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.\d{1,2})?)|"
+        r"(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.\d{1,2})?)\s*(?:debited|withdrawn|spent|paid|sent|deducted)"
     )
-    skip_re = re.compile(r"(?i)\b(otp|one time password|credited|received|cashback|offer|promo|get up to|loan approved)\b")
-
     for line in lines:
-        if skip_re.search(line) and "debited" not in line.lower():
+        if _sms_line_is_skipped(line):
             continue
         m = debit_re.search(line)
         if not m:
@@ -185,6 +200,7 @@ def parse_sms_batch(raw_text: str) -> list[ParsedExpenseCandidate]:
 def heuristic_parse_expenses(raw_text: str, city: str = "Bengaluru") -> list[ParsedExpenseCandidate]:
     """Fast deterministic parser for voice/text multi-expense sentences (used offline or as fallback)."""
     normalized = normalize_indian_slang(raw_text)
+    normalized = GROUPED_NUMBER_RE.sub(lambda m: m.group(0).replace(",", ""), normalized)
     if re.search(r"(?i)\b(debited|vpa|avl\s*bal|a/c)\b", normalized):
         sms_items = parse_sms_batch(normalized)
         if sms_items:
@@ -208,6 +224,8 @@ def heuristic_parse_expenses(raw_text: str, city: str = "Bengaluru") -> list[Par
 
     candidates: list[ParsedExpenseCandidate] = []
     for clause in merged_clauses:
+        if CREDIT_CLAUSE_RE.search(clause) and not DEBIT_WORD_RE.search(clause):
+            continue  # money coming in is not a spend
         nums = re.findall(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)", clause, flags=re.I)
         if not nums:
             continue
@@ -316,6 +334,10 @@ async def parse_expenses_with_sarvam(
         sms_res = parse_sms_batch(redacted)
         if sms_res:
             return sms_res, redacted, "deterministic-sms-parser"
+        sms_lines = [ln.strip() for ln in re.split(r"[\r\n]+", redacted) if ln.strip()]
+        if sms_lines and all(_sms_line_is_skipped(ln) for ln in sms_lines):
+            # Only credits / OTPs / promos: nothing to log, and never hand them to a fallback parser
+            return [], redacted, "deterministic-sms-parser"
 
     if not use_sarvam or not sarvam_gateway.is_configured:
         return heuristic_parse_expenses(redacted, city=city), redacted, "heuristic"

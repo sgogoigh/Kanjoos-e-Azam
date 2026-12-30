@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import hmac
 import json
 from datetime import date, datetime, timezone
 from typing import Any
@@ -22,7 +24,7 @@ from pydantic import BaseModel, Field
 from sarvamai.types import DictateAudioInput, DictateConfigUpdate, DictateEnd, DictateStreamingVocabularyEntry
 from sqlalchemy.orm import Session
 
-from app.auth.security import decode_access_token, get_current_user
+from app.auth.security import decode_access_token, decode_ws_ticket, get_current_user
 from app.config import get_settings
 from app.database import SessionLocal, get_db
 from app.engines.budget import compute_daily_budget
@@ -36,7 +38,7 @@ from app.engines.cooloff import (
 )
 from app.engines.i18n_ui import get_localized_ui_strings
 from app.engines.parser import parse_expenses_with_sarvam
-from app.engines.splitwise import compute_minimal_settlements, sync_splitwise_to_user_budget
+from app.engines.splitwise import compute_minimal_settlements, resolve_splitwise_api_key, sync_splitwise_to_user_budget
 from app.engines.statement_audit import audit_bank_csv_with_purposes, generate_and_email_statement
 from app.engines.subscriptions import analyze_subscriptions
 from app.models import (
@@ -51,10 +53,24 @@ from app.models import (
     User,
     VaultDocument,
 )
-from app.sarvam.client import sarvam_gateway
+from app.ratelimit import (
+    MAX_AUDIO_UPLOAD_BYTES,
+    WS_CLOSE_RATE_LIMITED,
+    WS_CLOSE_TOO_BIG,
+    WS_CLOSE_UNAUTHORIZED,
+    WSAudioBudget,
+    check_sarvam_quota,
+    read_upload_capped,
+    sarvam_user_quota,
+)
+from app.sarvam.client import SarvamBudgetExceeded, sarvam_gateway
 from app.sarvam.languages import LANGUAGE_MAP, PERSONA_SPEAKER_CONFIG
 
 router = APIRouter(prefix="/api", tags=["sprint2"])
+
+# Stale mobile builds still send the 7-day access token as `?token=` to call-munimji. It is accepted
+# until this date (owner: Sunny.Gogoi); new clients send a 60 s `?ticket=` (POST /api/auth/ws-ticket).
+LEGACY_WS_TOKEN_SUNSET = date(2027, 1, 31)
 
 
 # ── Full 22-Language Dynamic UI Localization ─────────────────────────────────
@@ -187,6 +203,15 @@ def resolve_cooloff_item(
         raise HTTPException(status_code=400, detail=f"Cool-Off item already resolved as '{item.status}'")
 
     now = datetime.now(timezone.utc)
+    if body.decision == "resisted":
+        # The reward (+50 XP, claimed savings) is only earned once the cool-off has actually elapsed.
+        unlock = item.unlock_at if item.unlock_at.tzinfo else item.unlock_at.replace(tzinfo=timezone.utc)
+        remaining = int((unlock - now).total_seconds())
+        if remaining > 0:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cool-off still running: {remaining} seconds remaining before you can claim 'resisted'.",
+            )
     item.status = body.decision
     item.resolved_at = now
     jar_payload = None
@@ -316,7 +341,7 @@ def list_shared_groups(user: User = Depends(get_current_user), db: Session = Dep
     groups = db.query(SharedGroup).filter(SharedGroup.user_id == user.id).all()
     return {
         "splitwise_mode": user.splitwise_mode,
-        "splitwise_key_configured": bool(user.splitwise_api_key or get_settings().splitwise_api_key),
+        "splitwise_key_configured": bool(resolve_splitwise_api_key(user)),
         "groups": [_serialize_group(g) for g in groups],
     }
 
@@ -344,12 +369,27 @@ def add_group_expense(
     if not grp:
         raise HTTPException(status_code=404, detail="Shared group not found")
 
+    # Payer and every split name must be group members (case-insensitive); "you" means the self member.
+    canonical = {m.name.strip().lower(): m.name for m in grp.members}
+    self_member = next((m.name for m in grp.members if m.is_self), None)
+    if self_member:
+        canonical.setdefault("you", self_member)
+
+    def _member(name: str) -> str:
+        found = canonical.get(name.strip().lower())
+        if not found:
+            raise HTTPException(status_code=400, detail=f"'{name}' is not a member of {grp.name}")
+        return found
+
+    paid_by = _member(body.paid_by_member)
+    split_between = [_member(n) for n in body.split_between]
+
     ge = GroupExpense(
         group_id=grp.id,
         description=body.description,
         amount=round(body.amount, 2),
-        paid_by_member=body.paid_by_member,
-        split_between_json=json.dumps(body.split_between),
+        paid_by_member=paid_by,
+        split_between_json=json.dumps(split_between),
         synced_to_budget=body.sync_my_share_to_budget,
     )
     db.add(ge)
@@ -357,13 +397,16 @@ def add_group_expense(
 
     if body.sync_my_share_to_budget:
         self_names = {m.name.lower() for m in grp.members if m.is_self} | {"you", user.name.lower()}
-        if any(s.lower() in self_names for s in body.split_between):
-            my_share = round(body.amount / max(1, len(body.split_between)), 2)
+        self_idx = next((i for i, n in enumerate(split_between) if n.lower() in self_names), None)
+        if self_idx is not None:
+            # Integer paise: the first `rem` names carry one extra paisa, so shares sum to the total exactly.
+            base, rem = divmod(round(body.amount * 100), len(split_between))
+            my_share = (base + (1 if self_idx < rem else 0)) / 100
             db.add(
                 Expense(
                     user_id=user.id,
                     merchant=f"[{grp.name}] {body.description}"[:150],
-                    description=f"Shared flat/group share ₹{int(my_share)} of ₹{int(body.amount)} (paid by {body.paid_by_member})",
+                    description=f"Shared flat/group share ₹{int(my_share)} of ₹{int(body.amount)} (paid by {paid_by})",
                     amount=round(body.amount, 2),
                     user_share_amount=my_share,
                     category="bills",
@@ -491,6 +534,9 @@ async def email_annotated_statement(
 ):
     expenses = db.query(Expense).filter(Expense.user_id == user.id).all()
     target = (body.recipient_email or user.email).strip()
+    if target.lower() != (user.email or "").strip().lower():
+        # The app's SMTP account only mails a statement to the signed-in user's own address.
+        raise HTTPException(status_code=403, detail="Statements can only be emailed to your own account address.")
     return await generate_and_email_statement(
         user=user,
         expenses=expenses,
@@ -616,7 +662,7 @@ async def create_voice_clone(
     consent_confirmed: bool = Form(...),
     gender: str = Form(default="male"),
     language_code: str | None = Form(default=None),
-    user: User = Depends(get_current_user),
+    user: User = Depends(sarvam_user_quota),
     db: Session = Depends(get_db),
 ):
     if not consent_confirmed:
@@ -624,7 +670,12 @@ async def create_voice_clone(
             status_code=400,
             detail="Explicit speaker consent is strictly required before cloning any voice.",
         )
-    audio_bytes = await file.read()
+    if get_settings().is_demo_email(user.email):
+        raise HTTPException(
+            status_code=403,
+            detail="Voice cloning is disabled on shared demo accounts (consent cannot be attributed). Sign in with Google to clone your own voice.",
+        )
+    audio_bytes = await read_upload_capped(file, MAX_AUDIO_UPLOAD_BYTES, "Voice sample")
     if len(audio_bytes) < 1000:
         raise HTTPException(status_code=400, detail="Please provide a clear 5–20 second voice sample.")
 
@@ -638,6 +689,8 @@ async def create_voice_clone(
             gender=gender,
             content_type=file.content_type or "audio/wav",
         )
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Voice Cloning failed: {exc}") from exc
 
@@ -649,12 +702,14 @@ async def create_voice_clone(
 
 
 @router.post("/voice-clone/speak")
-async def speak_cloned(body: VoiceCloneSpeakIn, user: User = Depends(get_current_user)):
+async def speak_cloned(body: VoiceCloneSpeakIn, user: User = Depends(sarvam_user_quota)):
     if not user.cloned_voice_id:
         raise HTTPException(status_code=404, detail="No cloned voice configured yet.")
     lang = body.language_code or user.preferred_language or "hi-IN"
     try:
         return await sarvam_gateway.speak_with_cloned_voice(body.text, voice_id=user.cloned_voice_id, language_code=lang)
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Cloned voice TTS failed: {exc}") from exc
 
@@ -829,16 +884,26 @@ async def simulate_bot_webhook(
 
 @router.post("/bot/telegram/webhook")
 async def telegram_webhook(request: Request, db: Session = Depends(get_db)):
-    """Real Telegram Bot API Webhook endpoint."""
+    """Real Telegram Bot API Webhook endpoint.
+
+    Fails closed: 503 until TELEGRAM_WEBHOOK_SECRET is set, 403 unless Telegram echoes it in
+    `X-Telegram-Bot-Api-Secret-Token` (set via `setWebhook?secret_token=`). Only a linked chat logs.
+    """
+    secret = get_settings().telegram_webhook_secret
+    if not secret:
+        raise HTTPException(status_code=503, detail="Telegram webhook disabled (TELEGRAM_WEBHOOK_SECRET not set)")
+    supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(supplied.encode("utf-8"), secret.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="Invalid Telegram webhook secret token")
     payload = await request.json()
     msg = payload.get("message") or {}
     chat_id = str((msg.get("chat") or {}).get("id") or "")
     text = str(msg.get("text") or "").strip()
     if not text:
         return {"ok": True, "ignored": True}
-    user = db.query(User).filter(User.telegram_chat_id == chat_id).first() or db.query(User).first()
+    user = db.query(User).filter(User.telegram_chat_id == chat_id).first() if chat_id else None
     if not user:
-        return {"ok": True, "reply": "Create an account on Kanjoos-e-Azam first!"}
+        return {"ok": True, "linked": False}
     return await _handle_bot_message(db, user, "telegram", text, use_sarvam=True)
 
 
@@ -855,8 +920,23 @@ def whatsapp_verify(
 
 @router.post("/bot/whatsapp/webhook")
 async def whatsapp_webhook(request: Request, db: Session = Depends(get_db)):
-    """Real Meta WhatsApp Cloud API Webhook endpoint."""
-    payload = await request.json()
+    """Real Meta WhatsApp Cloud API Webhook endpoint.
+
+    Fails closed: 503 until WHATSAPP_APP_SECRET is set, 403 unless `X-Hub-Signature-256` equals
+    `sha256=HMAC-SHA256(app_secret, raw body)`. Only a linked phone logs.
+    """
+    app_secret = get_settings().whatsapp_app_secret
+    if not app_secret:
+        raise HTTPException(status_code=503, detail="WhatsApp webhook disabled (WHATSAPP_APP_SECRET not set)")
+    raw_body = await request.body()
+    expected = "sha256=" + hmac.new(app_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    supplied = request.headers.get("X-Hub-Signature-256", "")
+    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="Invalid WhatsApp webhook signature")
+    try:
+        payload = json.loads(raw_body or b"{}")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Webhook body is not valid JSON") from exc
     entries = payload.get("entry") or []
     text = ""
     phone = ""
@@ -869,9 +949,9 @@ async def whatsapp_webhook(request: Request, db: Session = Depends(get_db)):
                 break
     if not text:
         return {"ok": True, "ignored": True}
-    user = db.query(User).filter(User.whatsapp_phone == phone).first() or db.query(User).first()
+    user = db.query(User).filter(User.whatsapp_phone == phone).first() if phone else None
     if not user:
-        return {"ok": True, "reply": "Sign in on Kanjoos-e-Azam to link WhatsApp."}
+        return {"ok": True, "linked": False}
     return await _handle_bot_message(db, user, "whatsapp", text, use_sarvam=True)
 
 
@@ -880,7 +960,8 @@ async def whatsapp_webhook(request: Request, db: Session = Depends(get_db)):
 @router.websocket("/sarvam/ws/call-munimji")
 async def call_munimji_live_ws(
     websocket: WebSocket,
-    token: str = Query(...),
+    ticket: str | None = Query(default=None),
+    token: str | None = Query(default=None),
     language_code: str | None = Query(default=None),
 ):
     """Full-duplex hands-free voice call chaining:
@@ -888,15 +969,27 @@ async def call_munimji_live_ws(
     (grounded in live budget) -> `text_to_speech_streaming` (`bulbul:v4-flash` + dict_id).
     """
     await websocket.accept()
+    user_id = decode_ws_ticket(ticket)
+    if not user_id and token and datetime.now(timezone.utc).date() <= LEGACY_WS_TOKEN_SUNSET:
+        try:
+            user_id = decode_access_token(token)["sub"]
+        except HTTPException:
+            user_id = None
+    if not user_id:
+        await websocket.close(code=WS_CLOSE_UNAUTHORIZED, reason="Missing or invalid WebSocket ticket")
+        return
+    if check_sarvam_quota(user_id) is not None:
+        await websocket.close(code=WS_CLOSE_RATE_LIMITED, reason="Rate limit exceeded")
+        return
     if not sarvam_gateway.is_configured:
         await websocket.send_json({"event": "error", "detail": "SARVAM_API_KEY not configured"})
         await websocket.close()
         return
 
+    audio_budget = WSAudioBudget()
     db = SessionLocal()
     try:
-        payload = decode_access_token(token)
-        user = db.get(User, payload["sub"])
+        user = db.get(User, user_id)
         if not user:
             await websocket.send_json({"event": "error", "detail": "Unauthorized"})
             await websocket.close()
@@ -978,12 +1071,20 @@ async def call_munimji_live_ws(
                         await sarvam_ws.end(DictateEnd())
                         break
                     if msg.get("bytes") is not None:
+                        if not audio_budget.add(len(msg["bytes"])):
+                            await sarvam_ws.end(DictateEnd())
+                            await websocket.close(code=WS_CLOSE_TOO_BIG, reason="Call session limit reached")
+                            break
                         await sarvam_ws.send_audio(
                             DictateAudioInput(audio=base64.b64encode(msg["bytes"]).decode("ascii"))
                         )
                     elif msg.get("text") is not None:
                         data = json.loads(msg["text"])
                         if data.get("type") == "text_turn" and data.get("text"):
+                            if not audio_budget.add(0):  # session time limit also bounds typed turns
+                                await sarvam_ws.end(DictateEnd())
+                                await websocket.close(code=WS_CLOSE_TOO_BIG, reason="Call session limit reached")
+                                break
                             await _reply_turn(str(data["text"]))
                         elif data.get("type") == "end":
                             await sarvam_ws.end(DictateEnd())

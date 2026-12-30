@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,7 +13,7 @@ from app.engines.i18n_ui import BASE_UI_STRINGS, get_localized_ui_strings
 from app.engines.splitwise import compute_minimal_settlements
 from app.engines.statement_audit import audit_bank_csv_with_purposes
 from app.engines.subscriptions import analyze_subscriptions
-from app.models import Expense, RecurringBill, User
+from app.models import CoolOffItem, Expense, RecurringBill, User
 
 
 # ── Feature 2: Splitwise Minimal-Transfer Settlement Tests ───────────────────
@@ -124,7 +126,7 @@ def test_purpose_annotated_statement_email_and_bank_csv_audit(client: TestClient
     rep = client.post(
         "/api/statements/email-report",
         headers=auth_headers,
-        json={"recipient_email": "user@example.com", "include_audio_roast": False, "use_sarvam": False},
+        json={"recipient_email": "tester@kanjoos.app", "include_audio_roast": False, "use_sarvam": False},
     )
     assert rep.status_code == 200
     body = rep.json()
@@ -238,7 +240,7 @@ def test_cooloff_unlock_math_and_regret_heuristic_edge_cases():
     assert int((unlock_24 - late_utc).total_seconds()) == 24 * 3600
 
 
-def test_cooloff_vault_lifecycle_resist_drops_to_jar_and_bought_logs_expense(client: TestClient, auth_headers: dict):
+def test_cooloff_vault_lifecycle_resist_drops_to_jar_and_bought_logs_expense(client: TestClient, auth_headers: dict, db_session):
     # 1. Park ₹2,499 Myntra Sneakers
     park = client.post(
         "/api/cooloff",
@@ -264,6 +266,8 @@ def test_cooloff_vault_lifecycle_resist_drops_to_jar_and_bought_logs_expense(cli
     assert "2,499" in chk.json()["message"]
 
     # 2. Resist temptation -> drops ₹2,499 straight into Goal Jar + awards +50 Kanjoos XP
+    db_session.get(CoolOffItem, item1_id).unlock_at = datetime.now(timezone.utc) - timedelta(seconds=1)  # FIX M1
+    db_session.commit()
     resisted = client.post(
         f"/api/cooloff/{item1_id}/resolve",
         headers=auth_headers,

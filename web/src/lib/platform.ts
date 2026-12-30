@@ -1,5 +1,7 @@
 /** Cross-platform utilities bridging Website (Browser), PWA, and Capacitor Mobile App. */
 
+import { getStoredToken } from "@/lib/api";
+
 export function formatINR(amount: number): string {
   const neg = amount < 0 ? "-" : "";
   const formatted = new Intl.NumberFormat("en-IN", {
@@ -48,9 +50,10 @@ export async function playStreamingTTS(
   language_code: string,
   persona: string
 ): Promise<void> {
+  const token = getStoredToken();
   const resp = await fetch(`${apiBase}/api/sarvam/tts/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ text, language_code, persona }),
   });
   if (!resp.ok) {

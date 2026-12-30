@@ -5,8 +5,11 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.config import get_settings
+from app import database
 from app.database import init_db
 from app.routers import auth, coach_sarvam, expenses, food, sprint2, transit
 
@@ -57,6 +60,16 @@ def create_app() -> FastAPI:
             "sarvam_configured": settings.sarvam_configured,
             "google_oauth_configured": settings.google_oauth_configured,
         }
+
+    @app.get("/ready")
+    def ready():
+        """Readiness: 200 only when the database answers `SELECT 1` (unlike /health, which never touches it)."""
+        try:
+            with database.SessionLocal() as db:
+                db.execute(text("SELECT 1"))
+        except Exception:
+            return JSONResponse(status_code=503, content={"status": "unavailable", "database": "unreachable"})
+        return {"status": "ready", "database": "ok"}
 
     return app
 

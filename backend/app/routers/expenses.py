@@ -18,6 +18,7 @@ from app.engines.parser import (
     parse_expenses_with_sarvam,
 )
 from app.engines.transit import analyze_commute_tradeoff
+from app.ratelimit import MAX_AUDIO_UPLOAD_BYTES, MAX_RECEIPT_UPLOAD_BYTES, read_upload_capped, sarvam_user_quota
 from app.models import (
     BulkGroceryItem,
     CommuteLog,
@@ -29,7 +30,7 @@ from app.models import (
     UdhaarSplit,
     User,
 )
-from app.sarvam.client import sarvam_gateway
+from app.sarvam.client import SarvamBudgetExceeded, sarvam_gateway
 from app.schemas import (
     BulkItemCreate,
     ClaimSavingsRequest,
@@ -79,6 +80,7 @@ async def _create_expense_pipeline(
     body: ExpenseCreate,
     sms_fp: str | None = None,
     use_sarvam: bool = True,
+    external_id: str | None = None,
 ) -> ExpenseCreateResponse:
     occurred = body.occurred_at or datetime.now(timezone.utc)
     share = body.user_share_amount if body.user_share_amount is not None else body.amount
@@ -120,6 +122,7 @@ async def _create_expense_pipeline(
         triage_status="pending",
         sms_fingerprint=sms_fp,
         occurred_at=occurred,
+        external_id=external_id,
     )
     for li in body.line_items:
         expense.line_items.append(
@@ -388,7 +391,13 @@ async def parse_text_expenses(
     saved: list[ExpenseCreateResponse] = []
     dups = 0
     if body.auto_save:
-        for cand in candidates:
+        for index, cand in enumerate(candidates):
+            request_ext_id = f"cr:{body.client_request_id}:{index}" if body.client_request_id else None
+            if request_ext_id:
+                already = db.query(Expense).filter(Expense.user_id == user.id, Expense.external_id == request_ext_id).first()
+                if already:
+                    dups += 1
+                    continue
             if cand.sms_fingerprint:
                 exists = db.query(Expense).filter(Expense.user_id == user.id, Expense.sms_fingerprint == cand.sms_fingerprint).first()
                 if exists:
@@ -414,6 +423,7 @@ async def parse_text_expenses(
                 ),
                 sms_fp=cand.sms_fingerprint,
                 use_sarvam=body.use_sarvam,
+                external_id=request_ext_id,
             )
             saved.append(created)
 
@@ -433,10 +443,10 @@ async def parse_voice_expenses(
     file: UploadFile = File(...),
     language_code: str | None = Form(default=None),
     auto_save: bool = Form(default=False),
-    user: User = Depends(get_current_user),
+    user: User = Depends(sarvam_user_quota),
     db: Session = Depends(get_db),
 ):
-    audio_bytes = await file.read()
+    audio_bytes = await read_upload_capped(file, MAX_AUDIO_UPLOAD_BYTES, "Audio recording")
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio recording")
     lang = language_code or user.preferred_language or "unknown"
@@ -449,6 +459,8 @@ async def parse_voice_expenses(
             mode=mode,
             content_type=file.content_type or "audio/webm",
         )
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Saaras STT failed: {exc}") from exc
 
@@ -473,14 +485,12 @@ async def parse_voice_expenses(
 async def scan_receipt(
     file: UploadFile = File(...),
     auto_save: bool = Form(default=False),
-    user: User = Depends(get_current_user),
+    user: User = Depends(sarvam_user_quota),
     db: Session = Depends(get_db),
 ):
-    file_bytes = await file.read()
+    file_bytes = await read_upload_capped(file, MAX_RECEIPT_UPLOAD_BYTES, "Receipt file")
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Empty receipt file")
-    if len(file_bytes) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Receipt file exceeds 8MB limit")
 
     try:
         doc_res = await sarvam_gateway.extract_receipt_document(
@@ -489,6 +499,8 @@ async def scan_receipt(
             content_type=file.content_type or "image/jpeg",
         )
         extracted = doc_res.get("extracted") or {}
+    except SarvamBudgetExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Sarvam Vision Document AI extraction error: {exc}") from exc
 

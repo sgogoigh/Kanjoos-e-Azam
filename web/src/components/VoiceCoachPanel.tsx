@@ -129,7 +129,8 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     setCallStatus("Connecting full-duplex Sarvam voice call...");
     try {
       const wsBase = API_BASE.replace(/^http/, "ws");
-      const wsUrl = `${wsBase}/api/sarvam/ws/call-munimji?token=${encodeURIComponent(token)}&language_code=${encodeURIComponent(user.preferred_language)}`;
+      const { ticket } = await api.wsTicket();
+      const wsUrl = `${wsBase}/api/sarvam/ws/call-munimji?ticket=${encodeURIComponent(ticket)}&language_code=${encodeURIComponent(user.preferred_language)}`;
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 

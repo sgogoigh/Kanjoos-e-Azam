@@ -186,6 +186,8 @@ class TextParseRequest(BaseModel):
     source_modality: Literal["voice", "sms", "manual"] = "manual"
     auto_save: bool = False
     use_sarvam: bool = True
+    # Optional client idempotency key (mobile offline queue): a retried request saves nothing twice.
+    client_request_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 class ParsedExpenseCandidate(BaseModel):

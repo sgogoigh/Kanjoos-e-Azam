@@ -92,6 +92,9 @@ export const mobileApi = {
 
   getMe: () => apiFetch<UserProfile>("/api/auth/me"),
 
+  // Short-lived (60 s) ticket for opening /api/sarvam/ws/* sockets without putting the session token in the URL
+  wsTicket: () => apiFetch<{ ticket: string; expires_in: number }>("/api/auth/ws-ticket", { method: "POST" }),
+
   updateOnboarding: (payload: Record<string, unknown>) =>
     apiFetch<UserProfile>("/api/auth/onboarding", { method: "PATCH", body: JSON.stringify(payload) }),
 
@@ -111,10 +114,19 @@ export const mobileApi = {
   splitLineItems: (id: string, line_items: LineItem[]) =>
     apiFetch<Expense>(`/api/expenses/${id}/split-items`, { method: "PUT", body: JSON.stringify({ line_items }) }),
 
-  parseText: (text: string, source_modality: "voice" | "sms" | "manual" = "manual", auto_save = true) =>
+  parseText: (
+    text: string,
+    source_modality: "voice" | "sms" | "manual" = "manual",
+    auto_save = true,
+    client_request_id?: string
+  ) =>
     apiFetch<{ saved_expenses: unknown[]; duplicates_skipped: number; sarvam_model_used: string }>(
       "/api/expenses/parse-text",
-      { method: "POST", body: JSON.stringify({ text, source_modality, auto_save, use_sarvam: true }) }
+      {
+        method: "POST",
+        // client_request_id lets the server drop a retried copy of the same entry (offline queue)
+        body: JSON.stringify({ text, source_modality, auto_save, use_sarvam: true, client_request_id }),
+      }
     ),
 
   uploadVoiceExpense: (fileUri: string, languageCode?: string) => {

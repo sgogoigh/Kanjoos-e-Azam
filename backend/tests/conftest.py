@@ -14,8 +14,29 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import create_app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_external_services(request, monkeypatch):
+    """Keep offline tests hermetic even when the root .env holds real keys.
+
+    SMTP, Splitwise and webhook secrets are always blanked; the Sarvam key is blanked for every
+    test that is not marked `live_sarvam`. In-process rate-limit and daily-cap counters are reset.
+    """
+    settings = get_settings()
+    for field in ("smtp_host", "smtp_user", "smtp_password", "splitwise_api_key", "telegram_webhook_secret", "whatsapp_app_secret"):
+        monkeypatch.setattr(settings, field, "")
+    if request.node.get_closest_marker("live_sarvam") is None:
+        monkeypatch.setattr(settings, "sarvam_api_key", "")
+    from app import ratelimit
+    from app.sarvam import client as sarvam_client
+
+    ratelimit.reset_all_limits()
+    sarvam_client.reset_daily_budget()
+    yield
 
 
 @pytest.fixture()

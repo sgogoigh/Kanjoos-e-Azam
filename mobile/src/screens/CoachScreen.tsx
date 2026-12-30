@@ -33,7 +33,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     };
   }, []);
 
-  function toggleLiveCall() {
+  async function toggleLiveCall() {
     if (callActive) {
       try {
         wsRef.current?.send(JSON.stringify({ type: "end" }));
@@ -45,7 +45,14 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     }
     const token = getToken();
     if (!token) return;
-    const wsUrl = `${getApiBase().replace(/^http/, "ws")}/api/sarvam/ws/call-munimji?token=${encodeURIComponent(token)}&language_code=${encodeURIComponent(user.preferred_language)}`;
+    let ticket: string;
+    try {
+      ({ ticket } = await mobileApi.wsTicket());
+    } catch (e) {
+      Alert.alert("Call unavailable", (e as Error).message);
+      return;
+    }
+    const wsUrl = `${getApiBase().replace(/^http/, "ws")}/api/sarvam/ws/call-munimji?ticket=${encodeURIComponent(ticket)}&language_code=${encodeURIComponent(user.preferred_language)}`;
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
     ws.onopen = () => {

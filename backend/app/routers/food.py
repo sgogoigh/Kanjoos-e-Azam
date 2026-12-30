@@ -16,6 +16,16 @@ from app.schemas import FoodCravingRequest, MCPModeUpdate
 router = APIRouter(prefix="/api/food", tags=["food-mcp"])
 
 
+def _configured_mcp_url(provider: str) -> str:
+    """The only MCP server URL the backend will connect to for a provider (SSRF allowlist)."""
+    settings = get_settings()
+    return {
+        "zomato": settings.zomato_mcp_url,
+        "swiggy": settings.swiggy_mcp_url,
+        "instamart": settings.swiggy_instamart_mcp_url,
+    }.get(provider, "")
+
+
 def _get_or_init_mcp_rows(db: Session, user: User) -> list[MCPConnection]:
     rows = db.query(MCPConnection).filter(MCPConnection.user_id == user.id).all()
     if not rows:
@@ -60,6 +70,8 @@ def update_mcp_connection(
     conn = db.query(MCPConnection).filter(MCPConnection.user_id == user.id, MCPConnection.provider == provider).first()
     if not conn:
         raise HTTPException(status_code=404, detail="MCP connection not found")
+    if body.server_url and body.server_url.strip() != _configured_mcp_url(provider):
+        raise HTTPException(status_code=400, detail="server_url must match the server-configured MCP URL for this provider")
     conn.mode = body.mode
     if body.server_url:
         conn.server_url = body.server_url.strip()
@@ -101,15 +113,15 @@ def mcp_oauth_callback(
     state: str = Query(...),
     db: Session = Depends(get_db),
 ):
-    payload = verify_oauth_state(state, expected_provider=f"mcp_{provider}")
-    uid = payload.get("uid")
-    conn = db.query(MCPConnection).filter(MCPConnection.user_id == uid, MCPConnection.provider == provider).first()
-    if conn:
-        conn.access_token = code
-        conn.oauth_connected = True
-        conn.mode = "live_mcp"
-        db.commit()
-    return {"connected": True, "provider": provider, "mode": "live_mcp"}
+    verify_oauth_state(state, expected_provider=f"mcp_{provider}")
+    # An authorization code is not an access token. Token exchange is not implemented, so nothing
+    # is stored and the connection stays in sandbox mode.
+    return {
+        "connected": False,
+        "provider": provider,
+        "mode": "sandbox",
+        "detail": "token exchange not implemented; use sandbox",
+    }
 
 
 @router.post("/optimize")
@@ -121,7 +133,7 @@ async def optimize_craving(
 ):
     rows = _get_or_init_mcp_rows(db, user)
     conn_map = {
-        r.provider: {"mode": r.mode, "server_url": r.server_url, "access_token": r.access_token}
+        r.provider: {"mode": r.mode, "server_url": _configured_mcp_url(r.provider) or r.server_url, "access_token": r.access_token}
         for r in rows
     }
     return await optimize_food_craving(

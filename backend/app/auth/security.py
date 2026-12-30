@@ -47,6 +47,36 @@ def decode_access_token(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token") from exc
 
 
+WS_TICKET_TTL_SECONDS = 60
+
+
+def create_ws_ticket(user_id: str) -> str:
+    """Short-lived (60 s), single-purpose JWT for opening a WebSocket (keeps the 7-day token out of URLs)."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user_id,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=WS_TICKET_TTL_SECONDS)).timestamp()),
+        "type": "ws",
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_ws_ticket(ticket: str | None) -> str | None:
+    """Return the user id for a valid, unexpired `type=ws` ticket, else None (access tokens are refused)."""
+    if not ticket:
+        return None
+    settings = get_settings()
+    try:
+        payload = jwt.decode(ticket, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("type") != "ws" or not payload.get("sub"):
+        return None
+    return str(payload["sub"])
+
+
 def create_oauth_state(platform: str = "web", provider: str = "google", user_id: str | None = None) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)

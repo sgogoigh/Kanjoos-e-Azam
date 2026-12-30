@@ -59,6 +59,9 @@ export const api = {
 
   getMe: () => apiFetch<UserProfile>("/api/auth/me"),
 
+  // Short-lived (60 s) ticket for opening /api/sarvam/ws/* sockets without putting the session token in the URL
+  wsTicket: () => apiFetch<{ ticket: string; expires_in: number }>("/api/auth/ws-ticket", { method: "POST" }),
+
   updateOnboarding: (payload: Record<string, unknown>) =>
     apiFetch<UserProfile>("/api/auth/onboarding", {
       method: "PATCH",

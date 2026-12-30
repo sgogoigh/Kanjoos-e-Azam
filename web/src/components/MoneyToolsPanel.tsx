@@ -891,7 +891,7 @@ export default function MoneyToolsPanel({ section, user, goalJars = [], onRefres
                   </div>
                   <p className="text-xs italic text-[var(--text-secondary)]">&ldquo;{String(statementResult.roast_script || "")}&rdquo;</p>
                   {showHtmlPreview && (
-                    <iframe title="Statement Preview" srcDoc={String(statementResult.html_preview || "")} className="w-full h-96 rounded-lg border border-[var(--border-subtle)] bg-white" />
+                    <iframe title="Statement Preview" sandbox="" srcDoc={String(statementResult.html_preview || "")} className="w-full h-96 rounded-lg border border-[var(--border-subtle)] bg-white" />
                   )}
                 </div>
               )}

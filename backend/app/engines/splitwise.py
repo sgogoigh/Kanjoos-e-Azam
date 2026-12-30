@@ -167,9 +167,26 @@ async def fetch_live_splitwise_expenses(api_key: str) -> tuple[list[dict[str, An
         return [], diag
 
 
+def resolve_splitwise_api_key(user: User) -> str | None:
+    """The user's own key; the server key is a local-demo convenience in APP_ENV=development only."""
+    settings = get_settings()
+    return user.splitwise_api_key or (settings.splitwise_api_key if settings.is_development else None) or None
+
+
+def _parse_splitwise_date(value: Any) -> datetime:
+    """ISO 8601 date from the Splitwise API; falls back to now when missing or unparsable."""
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
+    return datetime.now(timezone.utc)
+
+
 async def sync_splitwise_to_user_budget(db: Session, user: User, *, force_mode: str = "auto") -> dict[str, Any]:
     """Fetch Splitwise expenses (Live API v3.0 or Sandbox) and connect user's share to Budget."""
-    api_key = user.splitwise_api_key or get_settings().splitwise_api_key
+    api_key = resolve_splitwise_api_key(user)
     use_live = (force_mode == "live") or (force_mode == "auto" and user.splitwise_mode == "live" and bool(api_key))
 
     imported_count = 0
@@ -183,8 +200,11 @@ async def sync_splitwise_to_user_budget(db: Session, user: User, *, force_mode: 
         live_records, diagnostics = await fetch_live_splitwise_expenses(api_key)
         if live_records:
             records_to_import = live_records
+    elif use_live:
+        diagnostics = {"mode": "live", "connected": False, "error": "No Splitwise API key configured for this account."}
 
-    if not records_to_import:
+    # Sandbox data is only ever imported in sandbox mode: a failed or empty live sync imports nothing.
+    if not use_live:
         # Ensure Sandbox SharedGroup exists in DB so user can inspect settlements & UPI links too!
         grp_tpl = SANDBOX_SPLITWISE_GROUPS[0]
         grp = (
@@ -246,7 +266,7 @@ async def sync_splitwise_to_user_budget(db: Session, user: User, *, force_mode: 
             external_source="splitwise",
             external_id=ext_id,
             triage_status="reviewed",
-            occurred_at=datetime.now(timezone.utc),
+            occurred_at=_parse_splitwise_date(rec.get("occurred_at")),
         )
         db.add(exp)
         imported_count += 1

@@ -4,6 +4,81 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ---
 
+## [Unreleased] — Security & Correctness Fixes (2026-12-30)
+
+Fixes and additive guards only (no refactors, renames, schema changes or new dependencies). IDs refer to the
+2026-12-30 review; see the test files named below.
+
+### Security
+- **C1 — Demo sign-in can no longer take over accounts (`routers/auth.py`, `config.py`).** `POST /api/auth/demo`
+  returns 403 unless the email ends in `@DEMO_EMAIL_DOMAIN` (default `kanjoos.app`), the account has no
+  `google_sub`, and `DEMO_LOGIN_ENABLED` is true (default). Demo-domain accounts are shared sandboxes: voice
+  cloning returns 403 for them and statements are preview-only (no SMTP).
+- **C2 — Telegram/WhatsApp webhooks fail closed (`routers/sprint2.py`).** 503 until `TELEGRAM_WEBHOOK_SECRET` /
+  `WHATSAPP_APP_SECRET` is set; 403 unless the `X-Telegram-Bot-Api-Secret-Token` header or the
+  `X-Hub-Signature-256` HMAC of the raw body matches (`hmac.compare_digest`). The "first user" fallback is gone:
+  unknown senders get `{"ok": true, "linked": false}` and nothing is written. `/api/bot/simulate` is unchanged.
+- **C3 — Stored XSS in the statement preview (`engines/statement_audit.py`, `MoneyToolsPanel.tsx`).** Merchant,
+  description, line items, user name/city and the LLM roast are HTML-escaped; the preview iframe has `sandbox=""`.
+- **H2 — Paid Sarvam routes.** `POST /api/sarvam/tts`, `/tts/stream`, `/translate` and
+  `GET|POST /api/sarvam/pronunciation-dictionary[/sync]` now require auth. New in-process per-user limit
+  (`app/ratelimit.py`, `SARVAM_USER_RPM`, default 20/min, 429 + `Retry-After`) on those routes plus coach chat/voice,
+  parse-voice, scan-receipt and voice-clone create/speak. Global daily call cap per IST day in `sarvam/client.py`
+  (`SARVAM_DAILY_CALL_CAP`, default 2000, routes answer 429). Uploads are read at most cap+1 bytes: 10 MiB audio
+  (413), 8 MiB receipts. WebSockets (`/api/sarvam/ws/tts`, `/ws/dictate`, `/ws/call-munimji`) need a 60 s ticket
+  from the new `POST /api/auth/ws-ticket` (`?ticket=`; close 4401 if missing/invalid, 4429 when rate limited) and
+  close with 1009 after 10 MiB of audio or 300 s. `call-munimji` still accepts the legacy `?token=` until
+  2027-01-31. Web (`platform.ts`, `CaptureBar.tsx`, `VoiceCoachPanel.tsx`) and mobile (`CoachScreen.tsx`) updated.
+- **H3 — Statement email recipient (`routers/sprint2.py`).** `recipient_email` other than the signed-in user's
+  address returns 403.
+- **H4 — SSRF via MCP `server_url` (`routers/food.py`).** Only the server-configured URL per provider is
+  accepted (400 otherwise), and `/api/food/optimize` always connects to the configured URL.
+- **H5 — Splitwise server key (`engines/splitwise.py`).** Users' live syncs use only their own key; the server
+  `SPLITWISE_API_KEY` is a fallback only when `APP_ENV=development`.
+- **M2 — Production secret guard (`config.py`).** With `APP_ENV=production`, startup fails if `JWT_SECRET` is the
+  dev default or shorter than 32 chars, or `WHATSAPP_VERIFY_TOKEN` is the default.
+- **M7 — Tokens in URLs.** The Google web redirect puts the JWT in the fragment (`/auth/callback#token=`; the web
+  callback reads the fragment first, query as fallback). The MCP OAuth callback no longer stores the authorization
+  code as an access token (`connected: false`, sandbox stays).
+
+### Fixed
+- **H1** "Rs 1,200" / "1,00,000" parse as one amount (grouping commas stripped before clause split).
+- **H6** A failed or empty live Splitwise sync imports nothing (sandbox data only in sandbox mode).
+- **H7** Budget day/month boundaries use IST; naive (SQLite) datetimes are treated as UTC.
+- **H8** Mobile offline queue: optional `client_request_id` on `POST /api/expenses/parse-text` (server stores
+  `external_id = cr:<id>:<index>` and skips repeats as `duplicates_skipped`); mobile queues only on network
+  failure, reuses the id, refreshes outside the save path, guards concurrent flushes and keeps items enqueued
+  during a flush.
+- **M1** Cool-off `resisted` before `unlock_at` returns 409 (no early XP/savings); `bought` stays allowed.
+- **M3** Credit/refund/cashback and OTP SMS are never logged; `withdrawn` is a debit; credit clauses are skipped
+  in the text heuristic.
+- **M4** Spaced/dashed card (4x4) and Aadhaar (3x4) numbers are redacted.
+- **M5** Group expenses reject non-members (400; `you` = the self member); shares are split in integer paise
+  (100/3 = 33.34 + 33.33 + 33.33).
+- **M6** Bank CSV audit: one logged expense matches at most one bank row; an empty Debit cell is never read from
+  Amount; CSV export prefixes `'` to cells starting with `= + - @ \t \r`.
+- **M8** Idempotent Sarvam HTTP calls retry at most 3 attempts on connect/read timeouts and 429/502/503/504
+  (0.5 s / 1 s jittered backoff, `Retry-After` up to 5 s), each attempt charged to the daily cap. Voice-clone
+  creation and document jobs are not retried.
+- **N1** `NEXT_OUTPUT_EXPORT=1 pnpm build` writes a static `web/out/` for Capacitor; the default build is unchanged.
+- **N2** Live Splitwise expenses keep their own date.
+
+### Added
+- **A1** `GET /ready` (200 only when the DB answers `SELECT 1`, else 503).
+- Hermetic test guard in `tests/conftest.py`: SMTP, Splitwise and webhook secrets are always blanked and the
+  Sarvam key is blanked for every non-`live_sarvam` test; limiter and daily-cap counters reset per test.
+- 11 new test files (`backend/tests/test_fix_*.py`, 99 tests). Two existing tests changed only as the fixes
+  require: `test_sprint2.py` statement test now emails the user's own address (H3), and the cool-off lifecycle
+  test backdates `unlock_at` before resisting (M1).
+- **Verification:** `144 / 144` offline pytest (`-m "not live_sarvam"`, keys blank, 214 collected in total),
+  `web/` `tsc --noEmit` + `next build` (default and `NEXT_OUTPUT_EXPORT=1`), `mobile/` `tsc --noEmit`.
+
+### Not done (by decision)
+- **A2** Dockerfile / constraints (deployment is not in scope yet); **L3** screenshots/demo GIF (human task);
+  **U13** removal of the legacy WS `?token=` (dated 2027-01-31; the server already refuses it after that date).
+
+---
+
 ## [Unreleased] — Sprint 2 (2026-12-27)
 
 ### Changed — Modern Bahi-Khata Editorial Redesign, Dark Mode, User-First Sidebar & Segregated Preferences/Settings
