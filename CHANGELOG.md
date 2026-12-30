@@ -4,6 +4,43 @@ All notable progress, documentation updates, features, architectural changes, an
 
 ---
 
+## [Unreleased] — Jharokha Dusk frontend revamp (2026-12-30, uncommitted)
+
+Visual only: API calls, auth, the offline queue, idempotency keys and i18n keys are unchanged, and no npm dependencies were added. See `docs/DESIGN_REVAMP_PLAN.md` §8.
+
+### Changed
+- **Tokens and dark mode (`web/src/app/globals.css`).** New palette and theme tokens in light and dark, with light `--ink-3` at `#6E665A` for AA. Component classes live in `@layer components`. The `!important` dark-override block is removed: dark mode now works through tokens alone.
+- **Fonts (`web/src/app/layout.tsx`).** The Google Fonts CDN link is replaced with self-hosted `next/font`: Fraunces 300/400 plus italic, Plus Jakarta Sans, JetBrains Mono, and seven Noto Indic families, with only Devanagari preloaded. `<html lang>` now follows the user's language.
+- **Shell and Overview (`web/src/app/page.tsx`).**
+  - Sidebar: monogram, lighter nav and a streak card.
+  - Masthead: dusk sky with a saffron safe-to-spend arc dial and glass telemetry.
+  - Ledger: nudges with tier rails and save chips, the "Where the month went" tier bar, and today's ledger.
+  - Mobile: dusk card, chip strip, and a floating glass tab bar with a centre voice FAB.
+- **Voice capture (`CaptureBar.tsx`).** Dark full-sheet modal with a pulsing orb, waveform, large native transcript, gloss and parsed card.
+- **Panels.**
+  - All feature panels use the token classes.
+  - Munim-ji sits on the dusk panel, and transit cards get a "CHEAPER" ribbon.
+  - The Cool-Off countdown is a mono pill.
+  - AuthOnboardingModal gets the dusk hero.
+- **Expo.** New `mobile/src/theme/tokens.ts`, applied to the Dashboard safe-to-spend card, the capture mic and the Munim-ji coach screen. Layout is unchanged.
+- **Backgrounds.** `web/public/backgrounds/jharokha-dusk.svg` and `jaali-paper.svg` are original SVGs under 3 KB.
+
+### Fixed
+- **Live dictation.** It no longer misses the WebSocket `open` event when the socket opens before `getUserMedia` resolves.
+- **Reduced motion.** `prefers-reduced-motion` now stops every looping animation (orb, waveform, mic pulse, dial, skeleton).
+
+### Tests
+- New `web/tests/` suite, run with `npm test` (`node --test tests/`): **34/34 pass**. It covers:
+  - The design guard: weights, sizes, important modifiers, palette classes and motion.
+  - Theme tokens and WCAG contrast in both themes, including the dusk scrim.
+  - Fonts and assets.
+  - i18n key preservation.
+  - The Expo token mirror.
+- Web tsc, mobile tsc, `next build` and the `NEXT_OUTPUT_EXPORT=1` static export are all green.
+- 33 Playwright screenshots in `docs/mockups/implemented/`.
+
+---
+
 ## [Unreleased] — Security & Correctness Fixes (2026-12-30)
 
 Fixes and additive guards only (no refactors, renames, schema changes or new dependencies). IDs refer to the

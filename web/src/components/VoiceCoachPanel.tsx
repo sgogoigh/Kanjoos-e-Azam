@@ -267,57 +267,62 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
   const quickQuestions = REGIONAL_QUICK_QUESTIONS[user.preferred_language] || REGIONAL_QUICK_QUESTIONS["en-IN"];
 
   return (
-    <div className="ledger-sheet overflow-hidden flex flex-col min-h-[560px]">
-      <div className="ledger-masthead !rounded-none !border-0 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="ledger-kicker !text-emerald-200/80">MULTILINGUAL VOICE STUDIO · {user.preferred_language}</p>
-          <h3 className="font-editorial text-xl font-semibold mt-0.5">{t("coach_title")}</h3>
+    <section aria-label={t("coach_title")} className="dusk-panel rounded-[22px] flex flex-col min-h-[620px] shadow-[0_30px_60px_-34px_rgba(40,20,60,.7)]">
+      <div className="px-6 pt-6 pb-4 flex flex-wrap items-end justify-between gap-3 border-b border-hero-line">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative h-12 w-12 shrink-0 rounded-full btn-voice grid place-items-center font-editorial text-xl" aria-hidden="true">
+            मु
+            {callActive && <span className="orb-ring" />}
+          </div>
+          <div className="min-w-0">
+            <p className="hero-kicker">Voice studio · {user.preferred_language}</p>
+            <h2 className="font-editorial font-light text-[26px] leading-tight tracking-[-0.01em]">{t("coach_title")}</h2>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={startLiveCall}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer ${
-              callActive
-                ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
-                : "bg-[#34C79B] hover:opacity-90 text-[#0A1612]"
-            }`}
+            aria-pressed={callActive}
+            className={`btn h-10 ${callActive ? "btn-voice orb-pulse" : "btn-cream"}`}
           >
             {callActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
             {callActive ? "End Live Call" : t("coach_live_call")}
           </button>
-          <button
-            onClick={playMorningBriefing}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5AF56] hover:opacity-90 text-[#0A1612] px-3.5 py-2 text-xs font-bold cursor-pointer"
-          >
-            <Sunrise className="w-4 h-4" /> {t("coach_briefing")}
+          <button onClick={playMorningBriefing} disabled={busy} className="btn h-10 glass-soft text-hero-ink">
+            <Sunrise className="w-4 h-4 text-hero-accent" /> {t("coach_briefing")}
           </button>
         </div>
       </div>
 
       {callStatus && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-2 text-xs font-bold text-emerald-900 flex items-center justify-between">
+        <div role="status" className="mx-6 mt-4 rounded-xl glass-soft px-4 py-2.5 text-[13px] text-hero-ink-2 flex flex-wrap items-center justify-between gap-2">
           <span>📞 {callStatus}</span>
-          {livePartial && <span className="italic text-emerald-700">&ldquo;{livePartial}&rdquo;</span>}
+          {livePartial && (
+            <span className="indic-display italic text-hero-ink" lang={user.preferred_language}>
+              &ldquo;{livePartial}&rdquo;
+            </span>
+          )}
         </div>
       )}
 
-      <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-[#FAF7F2]">
+      <div className="flex-1 px-6 py-5 space-y-3.5 overflow-y-auto max-h-[440px]" aria-live="polite">
         {messages.map((m, idx) => (
-          <div key={idx} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+          <div key={idx} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} fade-up`}>
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
-                m.role === "user" ? "bg-[#122620] text-white" : "bg-white border border-[#EAE2D6] text-[#1C1917]"
+              className={`max-w-[82%] px-4 py-3 text-[14.5px] leading-relaxed ${
+                m.role === "user"
+                  ? "rounded-[18px] rounded-br-md bg-hero-ink text-cream-ink"
+                  : "rounded-[18px] rounded-bl-md glass-soft text-hero-ink"
               }`}
             >
-              <p className="whitespace-pre-wrap">{m.text}</p>
+              <p className="whitespace-pre-wrap indic-display text-[14.5px]">{m.text}</p>
               {m.role === "coach" && (m.audio || m.model) && (
-                <div className="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-[#EAE2D6]/60 text-[11px] text-[#6B655E]">
-                  <span>{m.model}</span>
+                <div className="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-hero-line">
+                  <span className="font-mono-num text-[11px] text-hero-ink-3">{m.model}</span>
                   {m.audio?.audio_base64 && (
                     <button
                       onClick={() => playBase64Audio(m.audio!.audio_base64, m.audio!.mime_type)}
-                      className="inline-flex items-center gap-1 font-bold text-[#0F766E] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs text-hero-accent cursor-pointer hover:underline"
                     >
                       <Volume2 className="w-3.5 h-3.5" /> {t("btn_speak")}
                     </button>
@@ -327,16 +332,26 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
             </div>
           </div>
         ))}
-        {busy && <p className="text-xs font-semibold text-[#0F766E] animate-pulse">Munim-ji is checking your numbers & speaking...</p>}
+        {busy && (
+          <div role="status" className="flex items-center gap-2 text-[13px] text-hero-ink-3">
+            <span className="flex gap-1" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className="w-1 h-3 rounded-[3px] bg-hero-accent wave-bar" style={{ animationDelay: `${i * 0.15}s` }} />
+              ))}
+            </span>
+            Munim-ji is checking your numbers &amp; speaking…
+          </div>
+        )}
       </div>
 
-      <div className="p-4 border-t border-[#EAE2D6] bg-white space-y-2.5">
+      <div className="px-6 pt-4 pb-6 border-t border-hero-line space-y-3">
         <div className="flex flex-wrap gap-1.5">
           {quickQuestions.map((q) => (
             <button
               key={q}
               onClick={() => sendText(q)}
-              className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-orange-50 border border-[#EAE2D6] font-semibold cursor-pointer text-left"
+              lang={user.preferred_language}
+              className="text-[13px] px-3 py-1.5 rounded-full glass-soft text-hero-ink-2 hover:text-hero-ink cursor-pointer text-left"
             >
               {q}
             </button>
@@ -345,9 +360,9 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
         <div className="flex items-center gap-2">
           <button
             onClick={toggleMic}
-            className={`h-11 w-11 shrink-0 rounded-2xl flex items-center justify-center cursor-pointer ${
-              recording ? "bg-rose-600 text-white mic-recording" : "bg-[#EA580C] text-white"
-            }`}
+            aria-pressed={recording}
+            aria-label={recording ? "Stop recording" : "Ask by voice"}
+            className={`h-11 w-11 shrink-0 rounded-full btn-voice grid place-items-center cursor-pointer ${recording ? "mic-recording" : ""}`}
           >
             {recording ? <Square className="w-4 h-4" /> : <Mic className="w-5 h-5" />}
           </button>
@@ -356,17 +371,14 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendText()}
             placeholder={t("capture_voice_hint")}
-            className="flex-1 rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-4 py-2.5 text-sm"
+            aria-label={t("capture_voice_hint")}
+            className="flex-1 min-w-0 hero-input px-4 py-2.5 text-sm"
           />
-          <button
-            onClick={() => sendText()}
-            disabled={busy || !input.trim()}
-            className="h-11 px-4 rounded-2xl bg-[#122620] text-white text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-          >
+          <button onClick={() => sendText()} disabled={busy || !input.trim()} className="btn btn-cream h-11 px-4">
             <Send className="w-4 h-4" /> {t("btn_log")}
           </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,75 +1,241 @@
 @import "tailwindcss";
 
-/* ── Modern Bahi-Khata × Editorial Neo-Ledger Design Tokens ── */
+/*
+ * Kanjoos-e-Azam · "Jharokha Dusk" design tokens (docs/DESIGN_REVAMP_PLAN.md §3).
+ * Dark mode works through these tokens alone: components use token utilities
+ * (bg-sheet, text-ink, border-line, bg-jade-soft …) or var(--token), never
+ * hard-coded palette classes. tests/design-guard.test.mjs enforces this.
+ */
+
 :root,
 html[data-theme="light"] {
-  --bg-canvas: #f4efe6;
-  --bg-sidebar: #ece5d8;
-  --bg-surface: #fcfbf7;
-  --bg-elevated: #ffffff;
-  --bg-inset: #efe9dc;
-  --bg-hero: #10201b;
-  --bg-hero-panel: rgba(255, 255, 255, 0.06);
-  --text-primary: #181614;
-  --text-secondary: #47423b;
-  --text-muted: #766f65;
-  --border-subtle: #dcd3c3;
-  --border-strong: #c2b59f;
-  --accent-jade: #0d7a62;
-  --accent-jade-soft: #e3f4ee;
-  --accent-vermilion: #c84323;
-  --accent-vermilion-soft: #fbeae5;
-  --accent-brass: #b57d24;
-  --accent-brass-soft: #f9f0dc;
-  --accent-indigo: #3f3d9e;
-  --grid-dot: rgba(24, 22, 20, 0.045);
+  /* Dusk palette */
+  --night: #151638;
+  --violet: #3b2a5e;
+  --rose: #c85a76;
+  --saffron: #f2a541;
+  --brass: #d9a55b;
+  --jade: #1f9e7a;
+  --vermilion: #d9502f;
+  --indigo: #4b47a8;
+
+  /* Canvas, panels, text */
+  --parch: #f7f0e4;
+  --sheet: rgba(255, 252, 246, 0.78);
+  --sheet-solid: #fffcf6;
+  --well: rgba(255, 255, 255, 0.62);
+  --field: #fffdf8;
+  --sidebar: rgba(241, 232, 216, 0.55);
+  --ink: #1e1b17;
+  --ink-2: #514a40;
+  --ink-3: #6e665a; /* darkened from the mockup's #857C6E for AA (5.0:1 on parchment) */
+  --line: rgba(80, 62, 34, 0.13);
+  --line-strong: rgba(80, 62, 34, 0.26);
+  --on-accent: #ffffff;
+
+  /* Tier tints (backgrounds) and tier inks (AA text on parchment and on the tint) */
+  --jade-soft: #ddf1e9;
+  --brass-soft: #f3e3c3;
+  --verm-soft: #f8e1d9;
+  --indigo-soft: #e5e4f6;
+  --rose-soft: #f6e1e7;
+  --saffron-soft: #fcebd0;
+  --jade-ink: #12735a;
+  --brass-ink: #855a17;
+  --verm-ink: #ad3b1e;
+  --indigo-ink: #3f3b98;
+  --rose-ink: #9f3f59;
+
+  /* Always-dark hero surfaces (masthead, voice sheet, Munim-ji, auth) */
+  --hero-ink: #fff4e2;
+  --hero-ink-2: rgba(255, 244, 226, 0.8);
+  --hero-ink-3: rgba(255, 231, 194, 0.72);
+  --hero-glass: rgba(21, 22, 56, 0.38);
+  --hero-line: rgba(255, 231, 194, 0.2);
+  --hero-accent: #ffc98a;
+  --cream-ink: #1e1b17; /* text on cream (hero-ink) surfaces, both themes */
+
+  /* Voice CTA gradient (fixed in both themes so white text stays AA) */
+  --cta-a: #c4451f;
+  --cta-b: #b34d69;
+  --focus: #c4451f;
+  --active: #ad3b1e;
+  --shadow-soft: 0 1px 0 var(--line), 0 12px 32px -24px rgba(80, 62, 34, 0.45);
+
+  /* Self-hosted fonts (next/font in layout.tsx sets the --font-* variables on <html>) */
+  --serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --sans: var(--font-jakarta), var(--font-deva), var(--font-tamil), var(--font-telugu), var(--font-bengali),
+    var(--font-kannada), var(--font-malayalam), var(--font-gujarati), system-ui, -apple-system, sans-serif;
+  --mono: var(--font-jbmono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Legacy aliases kept so any remaining var() reference still themes */
+  --bg-canvas: var(--parch);
+  --bg-sidebar: var(--sidebar);
+  --bg-surface: var(--sheet);
+  --bg-elevated: var(--sheet-solid);
+  --bg-inset: var(--well);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--ink-3);
+  --border-subtle: var(--line);
+  --border-strong: var(--line-strong);
+  --accent-jade: var(--jade-ink);
+  --accent-jade-soft: var(--jade-soft);
+  --accent-vermilion: var(--verm-ink);
+  --accent-vermilion-soft: var(--verm-soft);
+  --accent-brass: var(--brass-ink);
+  --accent-brass-soft: var(--brass-soft);
+  --accent-indigo: var(--indigo-ink);
+
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --bg-canvas: #0d1110;
-  --bg-sidebar: #090c0b;
-  --bg-surface: #141a18;
-  --bg-elevated: #1a221f;
-  --bg-inset: #1d2623;
-  --bg-hero: #0a1612;
-  --bg-hero-panel: rgba(229, 175, 86, 0.07);
-  --text-primary: #f2ede3;
-  --text-secondary: #cac2b4;
-  --text-muted: #8f887d;
-  --border-subtle: #25302c;
-  --border-strong: #394842;
-  --accent-jade: #34c79b;
-  --accent-jade-soft: rgba(52, 199, 155, 0.14);
-  --accent-vermilion: #ef6746;
-  --accent-vermilion-soft: rgba(239, 103, 70, 0.15);
-  --accent-brass: #e5af56;
-  --accent-brass-soft: rgba(229, 175, 86, 0.14);
-  --accent-indigo: #8d8ff7;
-  --grid-dot: rgba(229, 175, 86, 0.055);
+  --night: #0e0c1e;
+  --violet: #2a2148;
+  --rose: #e07a93;
+  --saffron: #ffc98a;
+  --brass: #e5af56;
+  --jade: #34c79b;
+  --vermilion: #ef6746;
+  --indigo: #8d8ff7;
+
+  --parch: #100e1c;
+  --sheet: rgba(255, 255, 255, 0.05);
+  --sheet-solid: #1a1729;
+  --well: rgba(255, 255, 255, 0.04);
+  --field: rgba(255, 255, 255, 0.06);
+  --sidebar: rgba(255, 255, 255, 0.025);
+  --ink: #fff4e2;
+  --ink-2: rgba(255, 244, 226, 0.78);
+  --ink-3: rgba(255, 244, 226, 0.6);
+  --line: rgba(255, 231, 194, 0.12);
+  --line-strong: rgba(255, 231, 194, 0.24);
+  --on-accent: #0e0c1e;
+
+  --jade-soft: rgba(52, 199, 155, 0.14);
+  --brass-soft: rgba(229, 175, 86, 0.14);
+  --verm-soft: rgba(239, 103, 70, 0.15);
+  --indigo-soft: rgba(141, 143, 247, 0.16);
+  --rose-soft: rgba(224, 122, 147, 0.15);
+  --saffron-soft: rgba(255, 201, 138, 0.14);
+  --jade-ink: #34c79b;
+  --brass-ink: #e5af56;
+  --verm-ink: #ef6746;
+  --indigo-ink: #a3a5ff;
+  --rose-ink: #e989a0;
+
+  --hero-glass: rgba(14, 12, 30, 0.42);
+  --focus: #ffc98a;
+  --active: #ffc98a;
+  --shadow-soft: 0 1px 0 var(--line), 0 18px 40px -28px rgba(0, 0, 0, 0.8);
+
   color-scheme: dark;
 }
 
-html,
-body {
-  background-color: var(--bg-canvas);
-  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size: 22px 22px;
-  color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gujarati", system-ui, -apple-system, sans-serif;
-  line-height: 1.52;
-  -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s ease, color 0.2s ease;
+/* Token utilities: bg-sheet, text-ink-2, border-line, bg-jade-soft, text-verm-ink … */
+@theme inline {
+  --color-night: var(--night);
+  --color-violet: var(--violet);
+  --color-rose: var(--rose);
+  --color-saffron: var(--saffron);
+  --color-brass: var(--brass);
+  --color-jade: var(--jade);
+  --color-verm: var(--vermilion);
+  --color-indigo: var(--indigo);
+  --color-parch: var(--parch);
+  --color-sheet: var(--sheet);
+  --color-sheet-solid: var(--sheet-solid);
+  --color-well: var(--well);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-on-accent: var(--on-accent);
+  --color-jade-soft: var(--jade-soft);
+  --color-brass-soft: var(--brass-soft);
+  --color-verm-soft: var(--verm-soft);
+  --color-indigo-soft: var(--indigo-soft);
+  --color-rose-soft: var(--rose-soft);
+  --color-saffron-soft: var(--saffron-soft);
+  --color-jade-ink: var(--jade-ink);
+  --color-brass-ink: var(--brass-ink);
+  --color-verm-ink: var(--verm-ink);
+  --color-indigo-ink: var(--indigo-ink);
+  --color-rose-ink: var(--rose-ink);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-ink-2: var(--hero-ink-2);
+  --color-hero-ink-3: var(--hero-ink-3);
+  --color-hero-glass: var(--hero-glass);
+  --color-hero-line: var(--hero-line);
+  --color-hero-accent: var(--hero-accent);
+  --color-active: var(--active);
+  --color-cream-ink: var(--cream-ink);
+
+  --font-serif: var(--serif);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
 }
 
-/* ── Distinct 3-Font Editorial Typography ── */
+/* ── Canvas ── */
+html,
+body {
+  background-color: var(--parch);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-weight: 400;
+  line-height: 1.6; /* ≥ 1.55 so Indic matras never clip */
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image: url("/backgrounds/jaali-paper.svg");
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+}
+
+html[data-theme="dark"] body {
+  background-image: radial-gradient(1100px 620px at 100% 0%, rgba(59, 42, 94, 0.55), transparent 62%),
+    radial-gradient(900px 520px at 0% 100%, rgba(200, 90, 118, 0.12), transparent 60%);
+}
+
+b,
+strong {
+  font-weight: 500;
+}
+
+th {
+  font-weight: 500;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--saffron) 35%, transparent);
+}
+
+/* Indic locales: headings and serif display text get the full 1.55 line-height. */
+html:not([lang|="en"]) :is(h1, h2, h3, h4, h5, .font-editorial, .ledger-kicker, .hero-kicker) {
+  line-height: 1.55;
+}
+
+/* Tracking breaks the Devanagari headstroke and detaches matras, so translated kickers drop it, use the sans stack (mono word spaces are too wide) and step up to 12px. */
+html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
+  letter-spacing: 0;
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+/* ── Typography ── */
 .font-editorial {
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  letter-spacing: -0.02em;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }
 
 .font-mono-num {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -77,193 +243,566 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Architectural Widget Silhouettes (Non-Generic, Crisp Ledger Hierarchy) ── */
-.ledger-sheet {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+.indic-display {
+  /* Jakarta for Latin; per-glyph fallback lands on the Noto family for each Indic script. */
+  font-family: var(--sans);
+  font-weight: 400;
+  line-height: 1.6;
 }
 
-.ledger-masthead {
-  background-color: var(--bg-hero);
-  border: 1px solid rgba(229, 175, 86, 0.24);
-  border-radius: 14px;
-  position: relative;
-  overflow: hidden;
+/* Focus ring for every interactive element */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
-.ledger-masthead::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: linear-gradient(90deg, #c84323 0%, #e5af56 50%, #0d7a62 100%);
+@layer components {
+  /* ── Sheets ── */
+  .ledger-sheet {
+    background-color: var(--sheet);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-soft);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .ledger-well {
+    background-color: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+
+  .ledger-rule-top {
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .ledger-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* ── Dusk hero surfaces (always dark, both themes) ── */
+  .ledger-masthead,
+  .dusk-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    color: var(--hero-ink);
+    background: #2b1f4c url("/backgrounds/jharokha-dusk.svg") center 70% / cover no-repeat;
+    box-shadow: 0 30px 60px -34px rgba(40, 20, 60, 0.7);
+    isolation: isolate;
+  }
+
+  /* Night scrim, left to right: keeps the amount ≥ 4.5:1 over the brightest sky. */
+  .ledger-masthead::before,
+  .dusk-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(21, 22, 56, 0.62), rgba(21, 22, 56, 0.18) 62%, rgba(21, 22, 56, 0.05));
+    pointer-events: none;
+  }
+
+  /* Vertical scrim for stacked (mobile) heroes */
+  .dusk-hero-v::before {
+    background: linear-gradient(180deg, rgba(21, 22, 56, 0.72), rgba(21, 22, 56, 0.28) 70%, rgba(21, 22, 56, 0.12));
+  }
+
+  /* Full dark panel (Munim-ji chat, voice sheet, auth): heavy night wash over the sky. */
+  .dusk-panel {
+    position: relative;
+    overflow: hidden;
+    color: var(--hero-ink);
+    background: #120f24 url("/backgrounds/jharokha-dusk.svg") center bottom / cover no-repeat;
+    isolation: isolate;
+  }
+
+  .dusk-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba(14, 12, 30, 0.94) 0%, rgba(14, 12, 30, 0.86) 55%, rgba(14, 12, 30, 0.6) 100%);
+    pointer-events: none;
+  }
+
+  /* क monogram with the dusk gradient */
+  .monogram {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: linear-gradient(150deg, #151638, #3b2a5e 55%, #c85a76);
+    color: #f3e3c3;
+    font-family: var(--serif);
+    font-weight: 400;
+    line-height: 1;
+    box-shadow: 0 8px 20px -12px rgba(59, 42, 94, 0.8);
+  }
+
+  .hero-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--hero-ink-3);
+  }
+
+  .glass {
+    background: var(--hero-glass);
+    border: 1px solid var(--hero-line);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 231, 194, 0.16);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .hero-input {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 231, 194, 0.22);
+    color: var(--hero-ink);
+    border-radius: 12px;
+  }
+
+  .hero-input::placeholder {
+    color: rgba(255, 231, 194, 0.55);
+  }
+
+  /* ── Inputs ── */
+  .ledger-input {
+    background-color: var(--field);
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    border-radius: 12px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .ledger-input:focus {
+    outline: none;
+    border-color: var(--brass);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--saffron) 28%, transparent);
+  }
+
+  .ledger-input::placeholder {
+    color: var(--ink-3);
+  }
+
+  /* ── Tabs ── */
+  .editorial-tab {
+    position: relative;
+    padding: 0.6rem 0.9rem;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-3);
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+  }
+
+  .editorial-tab:hover {
+    color: var(--ink);
+  }
+
+  .editorial-tab[data-active="true"] {
+    color: var(--ink);
+    font-weight: 500;
+    border-bottom-color: var(--vermilion);
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    padding: 0.5rem 0.95rem;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-ink {
+    background: var(--ink);
+    color: var(--parch);
+  }
+
+  .btn-ink:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .btn-jade {
+    background: var(--jade-ink);
+    color: var(--on-accent);
+  }
+
+  .btn-jade:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .btn-danger {
+    background: var(--verm-ink);
+    color: var(--on-accent);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .btn-ghost {
+    background: var(--sheet);
+    border: 1px solid var(--line-strong);
+    color: var(--ink-2);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--brass);
+  }
+
+  .btn-voice {
+    background: linear-gradient(120deg, var(--cta-a), var(--cta-b));
+    color: #ffffff;
+    box-shadow: 0 12px 28px -12px rgba(196, 69, 31, 0.7);
+  }
+
+  .btn-voice:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .btn-cream {
+    background: var(--hero-ink);
+    color: var(--cream-ink);
+  }
+
+  /* ── Chips, tags and pills ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 12.5px;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--sheet);
+    color: var(--ink-2);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 12.5px;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--sheet);
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .chip:hover {
+    color: var(--ink);
+    border-color: var(--brass);
+  }
+
+  .chip[data-active="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--parch);
+  }
+
+  .save-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: var(--jade-soft);
+    color: var(--jade-ink);
+    white-space: nowrap;
+  }
+
+  .countdown-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: var(--brass-soft);
+    color: var(--brass-ink);
+    border: 1px solid color-mix(in oklab, var(--brass) 45%, transparent);
+    white-space: nowrap;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    padding: 0.05rem 0.4rem;
+    border-radius: 6px;
+    background: var(--well);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .tag-need {
+    background: var(--jade-soft);
+    color: var(--jade-ink);
+  }
+
+  .tag-want {
+    background: var(--brass-soft);
+    color: var(--brass-ink);
+  }
+
+  .tag-impulse {
+    background: var(--verm-soft);
+    color: var(--verm-ink);
+  }
+
+  .tag-fee {
+    background: var(--indigo-soft);
+    color: var(--indigo-ink);
+  }
+
+  /* ── Notices (loading / success / error) ── */
+  .notice {
+    font-size: 13px;
+    line-height: 1.6;
+    border-radius: 12px;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--line);
+    background: var(--well);
+    color: var(--ink-2);
+  }
+
+  .notice-ok {
+    background: var(--jade-soft);
+    color: var(--jade-ink);
+    border-color: color-mix(in oklab, var(--jade) 30%, transparent);
+  }
+
+  .notice-warn {
+    background: var(--brass-soft);
+    color: var(--brass-ink);
+    border-color: color-mix(in oklab, var(--brass) 35%, transparent);
+  }
+
+  .notice-err {
+    background: var(--verm-soft);
+    color: var(--verm-ink);
+    border-color: color-mix(in oklab, var(--vermilion) 30%, transparent);
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    text-align: center;
+    padding: 1.75rem 1rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: 14px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  /* ── Tier bar ── */
+  .tier-bar {
+    display: flex;
+    height: 10px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--well);
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    margin-right: 6px;
+  }
+
+  /* Goal jar: saffron → jade fill */
+  .jar-track {
+    height: 8px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--well);
+    border: 1px solid var(--line);
+  }
+
+  .jar-fill {
+    height: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--saffron), var(--jade));
+    transition: width 0.6s ease;
+  }
+
+  .skeleton {
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--well) 0%, var(--line) 50%, var(--well) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  /* Floating glass bottom bar (mobile) */
+  .glass-tabbar {
+    background: color-mix(in oklab, var(--sheet-solid) 92%, transparent);
+    border: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 40px -18px rgba(30, 20, 50, 0.45);
+  }
+
+  html[data-theme="dark"] .glass-tabbar {
+    background: rgba(24, 21, 42, 0.92);
+  }
 }
 
-.ledger-rule-top {
-  border-top: 2px solid var(--text-primary);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.ledger-kicker {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.ledger-input {
-  background-color: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  border-radius: 8px;
-  transition: border-color 0.15s ease;
-}
-
-.ledger-input:focus {
-  outline: none;
-  border-color: var(--accent-jade);
-}
-
-.ledger-input::placeholder {
-  color: var(--text-muted);
-}
-
-.editorial-tab {
-  position: relative;
-  padding: 0.6rem 0.9rem;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s ease, border-color 0.15s ease;
-  cursor: pointer;
-}
-
-.editorial-tab:hover {
-  color: var(--text-primary);
-}
-
-.editorial-tab[data-active="true"] {
-  color: var(--text-primary);
-  border-bottom-color: var(--accent-vermilion);
-}
-
-/* ── Seamless Dark-Mode Harmonization for Legacy Surface Classes ── */
-html[data-theme="dark"] .bg-white {
-  background-color: var(--bg-surface) !important;
-}
-
-html[data-theme="dark"] .bg-\[\#FAF7F2\] {
-  background-color: var(--bg-inset) !important;
-}
-
-html[data-theme="dark"] .border-\[\#EAE2D6\] {
-  border-color: var(--border-subtle) !important;
-}
-
-html[data-theme="dark"] .divide-\[\#EAE2D6\] > :not([hidden]) ~ :not([hidden]) {
-  border-color: var(--border-subtle) !important;
-}
-
-html[data-theme="dark"] .text-\[\#122620\],
-html[data-theme="dark"] .text-\[\#1C1917\] {
-  color: var(--text-primary) !important;
-}
-
-html[data-theme="dark"] .text-\[\#6B655E\] {
-  color: var(--text-muted) !important;
-}
-
-html[data-theme="dark"] .bg-emerald-50,
-html[data-theme="dark"] .bg-emerald-50\/70,
-html[data-theme="dark"] .bg-emerald-50\/60 {
-  background-color: rgba(52, 199, 155, 0.12) !important;
-}
-
-html[data-theme="dark"] .border-emerald-200 {
-  border-color: rgba(52, 199, 155, 0.28) !important;
-}
-
-html[data-theme="dark"] .text-emerald-800,
-html[data-theme="dark"] .text-emerald-900,
-html[data-theme="dark"] .text-emerald-950 {
-  color: #6ee7b7 !important;
-}
-
-html[data-theme="dark"] .bg-amber-50,
-html[data-theme="dark"] .bg-amber-50\/70 {
-  background-color: rgba(229, 175, 86, 0.13) !important;
-}
-
-html[data-theme="dark"] .border-amber-200,
-html[data-theme="dark"] .border-amber-300 {
-  border-color: rgba(229, 175, 86, 0.32) !important;
-}
-
-html[data-theme="dark"] .text-amber-950,
-html[data-theme="dark"] .text-amber-900,
-html[data-theme="dark"] .text-amber-800 {
-  color: #fcd34d !important;
-}
-
-html[data-theme="dark"] .bg-rose-50 {
-  background-color: rgba(239, 103, 70, 0.14) !important;
-}
-
-html[data-theme="dark"] .border-rose-200 {
-  border-color: rgba(239, 103, 70, 0.3) !important;
-}
-
-html[data-theme="dark"] .text-rose-700,
-html[data-theme="dark"] .text-rose-800 {
-  color: #fda4af !important;
-}
-
-html[data-theme="dark"] .bg-orange-50 {
-  background-color: rgba(239, 103, 70, 0.14) !important;
-}
-
-html[data-theme="dark"] .bg-indigo-50 {
-  background-color: rgba(129, 140, 248, 0.14) !important;
-}
-
-html[data-theme="dark"] .text-indigo-800 {
-  color: #a5b4fc !important;
-}
-
-html[data-theme="dark"] .bg-violet-50 {
-  background-color: rgba(167, 139, 250, 0.14) !important;
-}
-
-html[data-theme="dark"] .text-violet-800 {
-  color: #c4b5fd !important;
-}
-
-html[data-theme="dark"] input,
-html[data-theme="dark"] textarea,
-html[data-theme="dark"] select {
-  color: var(--text-primary);
-}
-
+/* ── Motion ── */
 @keyframes pulse-ring {
   0% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(200, 67, 35, 0.55);
+    box-shadow: 0 0 0 0 rgba(217, 80, 47, 0.55);
   }
   70% {
     transform: scale(1.03);
-    box-shadow: 0 0 0 16px rgba(200, 67, 35, 0);
+    box-shadow: 0 0 0 16px rgba(217, 80, 47, 0);
   }
   100% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(200, 67, 35, 0);
+    box-shadow: 0 0 0 0 rgba(217, 80, 47, 0);
+  }
+}
+
+@keyframes orb-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes dial-fill {
+  from {
+    stroke-dashoffset: var(--dial-len);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 .mic-recording {
   animation: pulse-ring 1.4s infinite;
+}
+
+.orb-pulse {
+  animation: pulse-ring 1.6s infinite;
+}
+
+.orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 201, 138, 0.45);
+  animation: orb-ring 2.2s ease-out infinite;
+}
+
+.wave-bar {
+  transform-origin: center;
+  animation: wave-bar 1s ease-in-out infinite;
+}
+
+.dial-arc {
+  animation: dial-fill 0.6s ease-out both;
+  transition: stroke-dashoffset 0.6s ease;
+}
+
+.fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.001ms;
+    scroll-behavior: auto;
+  }
+
+  /* Class selectors outrank the universal rule above, so every looping or entrance animation is listed here. */
+  .mic-recording,
+  .orb-pulse,
+  .orb-ring,
+  .wave-bar,
+  .dial-arc,
+  .fade-up,
+  .skeleton {
+    animation: none;
+    transition: none;
+  }
 }

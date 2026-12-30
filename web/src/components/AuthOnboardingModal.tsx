@@ -138,32 +138,39 @@ export default function AuthOnboardingModal({
   }
 
   const wrapperClass = isModal
-    ? "fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-    : "min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4";
+    ? "fixed inset-0 z-50 bg-night/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+    : "min-h-screen bg-well flex items-center justify-center p-4";
 
   return (
     <div className={wrapperClass}>
-      <div className="w-full max-w-2xl rounded-3xl bg-white border border-[#EAE2D6] shadow-xl overflow-hidden my-auto">
-        {/* Header Banner */}
-        <div className="bg-[#122620] text-white px-6 py-5 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 font-extrabold text-lg">
-                ₹
-              </span>
-              <h1 className="text-xl font-extrabold tracking-tight">Kanjoos-e-Azam</h1>
-              <span className="text-[11px] uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">
-                100% Sarvam AI
-              </span>
+      <div className="w-full max-w-2xl rounded-[22px] border border-line bg-sheet-solid shadow-xl overflow-hidden my-auto fade-up">
+        {/* Dusk hero banner */}
+        <div className={`dusk-hero dusk-hero-v rounded-none shadow-none px-6 ${step === 0 ? "pt-7 pb-10 sm:pb-14" : "py-5"}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="monogram h-10 w-10 text-[22px]" aria-hidden="true">क</span>
+              <div>
+                <h1 className="font-editorial text-[22px] leading-tight">Kanjoos-e-Azam</h1>
+                <p className="hero-kicker mt-0.5">Your personal munim · 100% Sarvam AI</p>
+              </div>
             </div>
-            <p className="text-xs text-emerald-100/75 mt-1">
+            {isModal && onClose && (
+              <button onClick={onClose} className="btn btn-ghost glass-soft h-9 px-3.5 text-sm text-hero-ink">
+                Close
+              </button>
+            )}
+          </div>
+          {step === 0 ? (
+            <div className="mt-8 max-w-md">
+              <p className="hero-kicker">Voice-first money buddy · 22 languages</p>
+              <h2 className="font-editorial font-light text-[32px] sm:text-[40px] leading-[1.1] tracking-[-0.02em] mt-2">
+                Track every rupee in <em className="italic text-hero-accent">5 seconds</em> flat.
+              </h2>
+            </div>
+          ) : (
+            <p className="text-xs text-hero-ink-2 mt-3">
               Voice-first Indian money buddy · 22 Languages · Metro Trade-Offs · Zomato/Swiggy MCP
             </p>
-          </div>
-          {isModal && onClose && (
-            <button onClick={onClose} className="text-sm text-emerald-200 hover:text-white px-3 py-1 rounded-lg bg-white/10">
-              Close
-            </button>
           )}
         </div>
 
@@ -174,26 +181,25 @@ export default function AuthOnboardingModal({
               <div
                 key={s}
                 className={`h-1.5 flex-1 rounded-full transition-all ${
-                  step >= s ? "bg-[#0F766E]" : "bg-[#EAE2D6]"
+                  step >= s ? "bg-jade-ink" : "bg-line-strong"
                 }`}
               />
             ))}
           </div>
         )}
 
-        <div className="p-6 space-y-5">
+        <div className="px-6 pb-6 pt-5 space-y-5">
           {error && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 text-rose-800 px-4 py-2.5 text-sm">
+            <div className="notice notice-err" role="alert">
               {error}
             </div>
           )}
 
           {/* STEP 0: Sign-In */}
           {step === 0 && (
-            <div className="space-y-6 text-center py-4">
+            <div className="space-y-6 text-center py-2">
               <div className="space-y-2">
-                <h2 className="text-2xl font-extrabold text-[#122620]">Track every rupee in 5 seconds flat.</h2>
-                <p className="text-sm text-[#6B655E] max-w-md mx-auto">
+                <p className="text-sm text-ink-2 max-w-md mx-auto">
                   Speak your UPI spends in Hinglish or 22 regional languages, split Blinkit bills, beat auto fares with
                   Metro math, and swap ₹400 cravings for cheaper 4.3★ deals or 15-min recipes.
                 </p>
@@ -210,23 +216,23 @@ export default function AuthOnboardingModal({
                       );
                     }
                   }}
-                  className="flex items-center justify-center gap-2.5 rounded-2xl border-2 border-[#EAE2D6] bg-white hover:bg-[#FAF7F2] px-5 py-3.5 font-bold text-sm text-[#1C1917] transition"
+                  className="btn btn-ghost h-11 px-5 text-sm"
                 >
-                  <ShieldCheck className="w-5 h-5 text-blue-600" />
+                  <ShieldCheck className="w-5 h-5 text-indigo-ink" />
                   Sign in with Google
                 </a>
 
                 <button
                   onClick={handleDemoSignIn}
                   disabled={loading}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white px-5 py-3.5 font-bold text-sm shadow-md shadow-orange-600/20 transition cursor-pointer disabled:opacity-60"
+                  className="btn btn-voice h-11 px-5 text-sm disabled:opacity-60"
                 >
                   <Sparkles className="w-4 h-4" />
                   {loading ? "Starting..." : "Instant Demo Sign-In"}
                 </button>
               </div>
 
-              <p className="text-xs text-[#6B655E]">
+              <p className="text-xs text-ink-3">
                 Demo sign-in seeds 14 realistic Indian transactions (Blinkit, Zomato, Uber Auto, Udhaar splits & Goa Jar) so you can test every Sarvam model immediately.
               </p>
             </div>
@@ -236,10 +242,10 @@ export default function AuthOnboardingModal({
           {step === 1 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Globe className="w-5 h-5 text-[#0F766E]" />
-                <h2 className="text-lg font-extrabold">Choose Your Language (22 Indian Languages + English)</h2>
+                <Globe className="w-5 h-5 text-jade-ink" />
+                <h2 className="font-editorial text-[22px] leading-snug">Choose Your Language (22 Indian Languages + English)</h2>
               </div>
-              <p className="text-sm text-[#6B655E]">
+              <p className="text-sm text-ink-3">
                 Sarvam Saaras V4 hears all 22 scheduled Indian languages; Bulbul speaks naturally in 11+ core regional voices.
               </p>
 
@@ -259,35 +265,35 @@ export default function AuthOnboardingModal({
                     key={l.code}
                     type="button"
                     onClick={() => setPreferredLanguage(l.code)}
-                    className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                    className={`rounded-[14px] border p-3 text-left transition cursor-pointer ${
                       preferredLanguage === l.code
-                        ? "border-[#0F766E] bg-emerald-50/70 ring-2 ring-[#0F766E]/20"
-                        : "border-[#EAE2D6] hover:border-[#0F766E]/50"
+                        ? "border-jade bg-jade-soft"
+                        : "border-line hover:border-jade"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm">{l.native}</span>
+                      <span className="font-medium text-sm">{l.native}</span>
                       {l.tts && (
-                        <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">
+                        <span className="text-xs font-medium bg-jade-soft text-jade-ink px-1.5 py-0.5 rounded-full">
                           Voice
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#6B655E] mt-0.5">{l.name}</p>
+                    <p className="text-xs text-ink-3 mt-0.5">{l.name}</p>
                   </button>
                 ))}
               </div>
 
-              <div className="rounded-2xl bg-[#FAF7F2] border border-[#EAE2D6] p-3.5 flex items-center justify-between">
+              <div className="ledger-well p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Natural Code-Mix Mode (Hinglish / Tanglish / Benglish)</p>
-                  <p className="text-xs text-[#6B655E]">Speak naturally mixing English apps like Blinkit, Zomato & Auto</p>
+                  <p className="text-sm font-medium">Natural Code-Mix Mode (Hinglish / Tanglish / Benglish)</p>
+                  <p className="text-xs text-ink-3">Speak naturally mixing English apps like Blinkit, Zomato & Auto</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSpeechStyle(speechStyle === "codemix" ? "native" : "codemix")}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                    speechStyle === "codemix" ? "bg-[#0F766E] text-white" : "bg-white border border-[#EAE2D6] text-[#1C1917]"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    speechStyle === "codemix" ? "bg-jade-ink text-on-accent" : "bg-well border border-line text-ink"
                   }`}
                 >
                   {speechStyle === "codemix" ? "Code-Mix ON" : "Pure Regional"}
@@ -297,7 +303,7 @@ export default function AuthOnboardingModal({
               <div className="flex justify-end">
                 <button
                   onClick={() => setStep(2)}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#122620] text-white px-5 py-2.5 text-sm font-bold cursor-pointer hover:bg-[#1b3a31]"
+                  className="btn btn-ink h-10 px-4"
                 >
                   Pick Voice Coach <ArrowRight className="w-4 h-4" />
                 </button>
@@ -309,10 +315,10 @@ export default function AuthOnboardingModal({
           {step === 2 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Volume2 className="w-5 h-5 text-[#EA580C]" />
-                <h2 className="text-lg font-extrabold">Pick Your Kanjoos Coach Persona</h2>
+                <Volume2 className="w-5 h-5 text-verm-ink" />
+                <h2 className="font-editorial text-[22px] leading-snug">Pick Your Kanjoos Coach Persona</h2>
               </div>
-              <p className="text-sm text-[#6B655E]">
+              <p className="text-sm text-ink-3">
                 Tap <strong>Hear Voice</strong> to preview live Sarvam Bulbul TTS in your chosen language!
               </p>
 
@@ -321,17 +327,17 @@ export default function AuthOnboardingModal({
                   <div
                     key={p.id}
                     onClick={() => setPersona(p.id)}
-                    className={`rounded-2xl border p-4 cursor-pointer transition ${
+                    className={`rounded-[14px] border p-4 cursor-pointer transition ${
                       persona === p.id
-                        ? "border-[#EA580C] bg-orange-50/50 ring-2 ring-orange-500/20"
-                        : "border-[#EAE2D6] hover:border-orange-300"
+                        ? "border-verm bg-verm-soft"
+                        : "border-line hover:border-brass"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-bold text-sm">{p.label}</p>
-                        <p className="text-xs text-[#6B655E] mt-0.5">{p.tagline}</p>
-                        <p className="text-xs italic text-[#122620] mt-2 bg-white/80 rounded-lg px-2.5 py-1.5 border border-[#EAE2D6]">
+                        <p className="font-medium text-sm">{p.label}</p>
+                        <p className="text-xs text-ink-3 mt-0.5">{p.tagline}</p>
+                        <p className="text-xs italic text-ink mt-2 bg-sheet rounded-lg px-2.5 py-1.5 border border-line">
                           &ldquo;{getPersonaSample(p)}&rdquo;
                         </p>
                       </div>
@@ -341,7 +347,7 @@ export default function AuthOnboardingModal({
                           e.stopPropagation();
                           handlePlayPersonaPreview(p);
                         }}
-                        className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#122620] text-white px-3 py-2 text-xs font-bold hover:bg-[#1d3b32] cursor-pointer"
+                        className="btn btn-ink h-10 px-4 shrink-0"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                         {playingPersona === p.id ? "Playing..." : "Hear Voice"}
@@ -352,12 +358,12 @@ export default function AuthOnboardingModal({
               </div>
 
               <div className="flex justify-between">
-                <button onClick={() => setStep(1)} className="text-sm font-semibold text-[#6B655E] cursor-pointer">
+                <button onClick={() => setStep(1)} className="text-sm font-medium text-ink-3 cursor-pointer">
                   Back
                 </button>
                 <button
                   onClick={() => setStep(3)}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#122620] text-white px-5 py-2.5 text-sm font-bold cursor-pointer"
+                  className="btn btn-ink h-10 px-4"
                 >
                   Set Daily Budget <ArrowRight className="w-4 h-4" />
                 </button>
@@ -369,78 +375,78 @@ export default function AuthOnboardingModal({
           {step === 3 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-[#0F766E]" />
-                <h2 className="text-lg font-extrabold">Set Your Daily Safe-to-Spend Goal</h2>
+                <Wallet className="w-5 h-5 text-jade-ink" />
+                <h2 className="font-editorial text-[22px] leading-snug">Set Your Daily Safe-to-Spend Goal</h2>
               </div>
 
               <div className="grid sm:grid-cols-3 gap-3">
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Monthly Income / Allowance (₹)</span>
+                  <span className="ledger-kicker">Monthly Income / Allowance (₹)</span>
                   <input
                     type="number"
                     value={monthlyIncome}
                     onChange={(e) => setMonthlyIncome(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#EAE2D6] px-3 py-2 text-sm font-bold tabular-nums"
+                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Fixed Bills & Rent (₹)</span>
+                  <span className="ledger-kicker">Fixed Bills & Rent (₹)</span>
                   <input
                     type="number"
                     value={fixedBills}
                     onChange={(e) => setFixedBills(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#EAE2D6] px-3 py-2 text-sm font-bold tabular-nums"
+                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Monthly Savings Goal (₹)</span>
+                  <span className="ledger-kicker">Monthly Savings Goal (₹)</span>
                   <input
                     type="number"
                     value={savingsTarget}
                     onChange={(e) => setSavingsTarget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#EAE2D6] px-3 py-2 text-sm font-bold tabular-nums"
+                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </label>
               </div>
 
-              <div className="rounded-2xl bg-[#122620] text-white p-4 flex items-center justify-between">
+              <div className="dusk-hero rounded-[18px] p-4 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-emerald-300 font-semibold">Computed Daily Safe-to-Spend</p>
-                  <p className="text-2xl font-extrabold tabular-nums mt-0.5">{formatINR(previewDailyLimit)} / day</p>
+                  <p className="hero-kicker">Computed Daily Safe-to-Spend</p>
+                  <p className="font-editorial font-light text-[30px] leading-tight mt-1">{formatINR(previewDailyLimit)} <span className="text-base text-hero-ink-2">/ day</span></p>
                 </div>
-                <span className="text-xs text-emerald-100/80 max-w-[200px] text-right">
+                <span className="text-xs text-hero-ink-2 max-w-[200px] text-right">
                   Auto-recalibrates dynamically as the month progresses!
                 </span>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">First Savings Goal Jar</span>
+                  <span className="ledger-kicker">First Savings Goal Jar</span>
                   <input
                     type="text"
                     value={goalTitle}
                     onChange={(e) => setGoalTitle(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#EAE2D6] px-3 py-2 text-sm font-semibold"
+                    className="ledger-input mt-1 w-full px-3 py-2 text-sm"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Target Amount (₹)</span>
+                  <span className="ledger-kicker">Target Amount (₹)</span>
                   <input
                     type="number"
                     value={goalTarget}
                     onChange={(e) => setGoalTarget(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-[#EAE2D6] px-3 py-2 text-sm font-bold tabular-nums"
+                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
                   />
                 </label>
               </div>
 
               <div className="flex justify-between">
-                <button onClick={() => setStep(2)} className="text-sm font-semibold text-[#6B655E] cursor-pointer">
+                <button onClick={() => setStep(2)} className="text-sm font-medium text-ink-3 cursor-pointer">
                   Back
                 </button>
                 <button
                   onClick={() => setStep(4)}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#122620] text-white px-5 py-2.5 text-sm font-bold cursor-pointer"
+                  className="btn btn-ink h-10 px-4"
                 >
                   City & Metro Setup <ArrowRight className="w-4 h-4" />
                 </button>
@@ -453,14 +459,14 @@ export default function AuthOnboardingModal({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Train className="w-5 h-5 text-[#0F766E]" />
-                  <h2 className="text-lg font-extrabold">Your City & Public Transit Preference</h2>
+                  <Train className="w-5 h-5 text-jade-ink" />
+                  <h2 className="font-editorial text-[22px] leading-snug">Your City & Public Transit Preference</h2>
                 </div>
                 <button
                   type="button"
                   onClick={handleDetectLocation}
                   disabled={detectingCity}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1.5 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-jade-soft border border-jade/30 text-jade-ink px-3 py-1.5 text-xs font-medium hover:bg-jade-soft cursor-pointer"
                 >
                   <MapPin className="w-3.5 h-3.5" />
                   {detectingCity ? "Detecting..." : "Detect My City (GPS)"}
@@ -473,10 +479,10 @@ export default function AuthOnboardingModal({
                     key={c}
                     type="button"
                     onClick={() => setCity(c)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
                       city === c
-                        ? "bg-[#122620] text-white border-[#122620]"
-                        : "bg-white text-[#1C1917] border-[#EAE2D6] hover:border-[#0F766E]"
+                        ? "bg-ink text-parch border-ink"
+                        : "bg-well text-ink border-line hover:border-jade"
                     }`}
                   >
                     {c}
@@ -485,18 +491,18 @@ export default function AuthOnboardingModal({
                 ))}
               </div>
 
-              <div className="rounded-2xl bg-[#FAF7F2] border border-[#EAE2D6] p-3.5 flex items-center justify-between">
+              <div className="ledger-well p-3.5 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Prefer Metro / Public Transport to save money?</p>
-                  <p className="text-xs text-[#6B655E]">
+                  <p className="text-sm font-medium">Prefer Metro / Public Transport to save money?</p>
+                  <p className="text-xs text-ink-3">
                     Dynamically checks Metro or City Bus alternatives whenever you log or query a trip
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPreferPublicTransit(!preferPublicTransit)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                    preferPublicTransit ? "bg-[#0F766E] text-white" : "bg-white border border-[#EAE2D6]"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                    preferPublicTransit ? "bg-jade-ink text-on-accent" : "bg-well border border-line"
                   }`}
                 >
                   {preferPublicTransit ? "YES — Save Money" : "OFF"}
@@ -509,32 +515,32 @@ export default function AuthOnboardingModal({
                     key={tp.id}
                     type="button"
                     onClick={() => setTransitPref(tp.id)}
-                    className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                    className={`rounded-[14px] border p-3 text-left transition cursor-pointer ${
                       transitPref === tp.id
-                        ? "border-[#0F766E] bg-emerald-50/70"
-                        : "border-[#EAE2D6] hover:border-[#0F766E]/40"
+                        ? "border-jade bg-jade-soft"
+                        : "border-line hover:border-jade"
                     }`}
                   >
-                    <p className="text-xs font-extrabold">{tp.label}</p>
-                    <p className="text-[11px] text-[#6B655E] mt-0.5">{tp.desc}</p>
+                    <p className="text-xs font-medium">{tp.label}</p>
+                    <p className="text-xs text-ink-3 mt-0.5">{tp.desc}</p>
                   </button>
                 ))}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Max extra mins okay: {maxExtraMins} min</span>
+                  <span className="ledger-kicker">Max extra mins okay: {maxExtraMins} min</span>
                   <input
                     type="range"
                     min={5}
                     max={40}
                     value={maxExtraMins}
                     onChange={(e) => setMaxExtraMins(Number(e.target.value))}
-                    className="w-full accent-[#0F766E]"
+                    className="w-full accent-jade-ink"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-[#6B655E]">Min savings worth switching: ₹{minSavings}</span>
+                  <span className="ledger-kicker">Min savings worth switching: ₹{minSavings}</span>
                   <input
                     type="range"
                     min={20}
@@ -542,19 +548,19 @@ export default function AuthOnboardingModal({
                     step={10}
                     value={minSavings}
                     onChange={(e) => setMinSavings(Number(e.target.value))}
-                    className="w-full accent-[#0F766E]"
+                    className="w-full accent-jade-ink"
                   />
                 </label>
               </div>
 
               <div className="flex justify-between pt-2">
-                <button onClick={() => setStep(3)} className="text-sm font-semibold text-[#6B655E] cursor-pointer">
+                <button onClick={() => setStep(3)} className="text-sm font-medium text-ink-3 cursor-pointer">
                   Back
                 </button>
                 <button
                   onClick={handleFinishOnboarding}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white px-6 py-2.5 text-sm font-extrabold shadow-md cursor-pointer"
+                  className="btn btn-voice h-10 px-4 shadow-md"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {loading ? "Saving..." : "Launch Kanjoos-e-Azam"}

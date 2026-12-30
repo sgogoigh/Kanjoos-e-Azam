@@ -76,50 +76,47 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
     steps: string[];
   } | null | undefined;
 
+  const swapSave = Number(result?.delivery_swap_savings_inr || 0);
+
   return (
-    <div className="space-y-6">
-      <div className="ledger-rule-top py-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="ledger-kicker">EVERYDAY SAVINGS · LANDED-COST SWAPS &amp; 15-MIN RECIPES</p>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1">{t("nav_food", "Dining & Recipes")}</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <p className="ledger-kicker">Everyday savings · landed-cost swaps &amp; 15-min recipes</p>
+          <h2 className="font-editorial font-light text-[30px] sm:text-[36px] leading-tight tracking-[-0.02em] mt-1.5">{t("nav_food", "Dining & Recipes")}</h2>
+          <p className="text-[13.5px] text-ink-2 mt-1">
             Compare true landed cost across restaurants (4.1★+ floor) or cook an easy 15-minute version with live voice guidance.
           </p>
         </div>
-        <span className="font-mono-num text-[11px] px-2.5 py-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          CITY: {user.city.toUpperCase()}
-        </span>
-      </div>
+        <span className="pill font-mono-num text-xs">CITY · {user.city.toUpperCase()}</span>
+      </header>
 
-      {/* Craving Search Box */}
-      <div className="ledger-sheet p-5 space-y-3">
-        <h3 className="font-editorial text-lg font-semibold">{t("food_title")}</h3>
+      {/* Craving search */}
+      <section className="ledger-sheet px-[22px] py-5 space-y-3.5">
+        <h3 className="font-editorial text-xl">{t("food_title")}</h3>
         <div className="flex flex-wrap gap-2">
           <input
             value={craving}
             onChange={(e) => setCraving(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && runSearch()}
             placeholder="e.g. Chicken Biryani, Paneer Butter Masala, Momos, Cold Coffee"
-            className="flex-1 min-w-[200px] rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-4 py-2.5 text-sm font-medium"
+            aria-label={t("food_title")}
+            className="flex-1 min-w-[200px] ledger-input px-4 py-2.5 text-sm"
           />
           <select
             value={minRating}
             onChange={(e) => setMinRating(Number(e.target.value))}
-            className="rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-3 py-2.5 text-xs font-bold"
+            aria-label="Minimum rating"
+            className="ledger-input px-3 py-2.5 text-[13px] font-mono-num"
           >
             <option value={4.0}>Min 4.0★</option>
             <option value={4.1}>Min 4.1★</option>
             <option value={4.3}>Min 4.3★</option>
           </select>
-          <button
-            onClick={() => runSearch()}
-            disabled={loading}
-            className="rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white px-5 py-2.5 text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Search className="w-4 h-4" /> {loading ? "..." : t("food_find_swap")}
+          <button onClick={() => runSearch()} disabled={loading} className="btn btn-voice h-[46px] rounded-xl px-5">
+            <Search className="w-4 h-4" /> {loading ? "Searching…" : t("food_find_swap")}
           </button>
         </div>
-
         <div className="flex flex-wrap gap-1.5">
           {CRAVINGS.map((c) => (
             <button
@@ -128,143 +125,143 @@ export default function FoodMCPPanel({ user, onClaimed }: Props) {
                 setCraving(c);
                 runSearch(c);
               }}
-              className="text-xs px-3 py-1 rounded-full bg-[#FAF7F2] hover:bg-orange-50 border border-[#EAE2D6] font-semibold cursor-pointer"
+              data-active={craving === c}
+              className="chip"
             >
               {c}
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
       {claimedMsg && (
-        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm font-bold">
+        <p role="status" className="notice notice-ok">
           🎉 {claimedMsg}
+        </p>
+      )}
+
+      {loading && !result && (
+        <div className="grid md:grid-cols-2 gap-4" aria-busy="true">
+          <div className="skeleton h-72 rounded-[18px]" />
+          <div className="skeleton h-72 rounded-[18px]" />
         </div>
       )}
 
-      {/* Results: Smartest Delivery Deal vs. 15-Min Easy Home Recipe */}
+      {!loading && !result && (
+        <div className="empty-state">
+          <span className="font-editorial text-lg text-ink-2">Bhook lagi hai?</span>
+          Pick a craving above to compare the landed cost with a 15-minute home version.
+        </div>
+      )}
+
       {result && (
         <div className="grid md:grid-cols-2 gap-4">
-          {/* Card 1: Best True Landed Cost Delivery Deal */}
-          <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
-                Smartest Delivery Swap ({String(result.data_source_mode)})
-              </span>
-              {Number(result.delivery_swap_savings_inr || 0) > 0 && (
-                <span className="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                  Save {formatINR(Number(result.delivery_swap_savings_inr))}
-                </span>
-              )}
+          {/* Smartest delivery swap */}
+          <article className="ledger-sheet px-[22px] py-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="ledger-kicker">Smartest delivery swap · {String(result.data_source_mode)}</span>
+              {swapSave > 0 && <span className="save-chip">save {formatINR(swapSave)}</span>}
             </div>
 
             {bestDeal ? (
               <>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-lg font-extrabold">{String(bestDeal.dish)}</h4>
-                    <span className="inline-flex items-center gap-0.5 text-xs font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                      <Star className="w-3 h-3 fill-amber-500 text-amber-500" /> {String(bestDeal.rating)}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-editorial text-[22px]">{String(bestDeal.dish)}</h4>
+                    <span className="tag tag-want inline-flex items-center gap-1">
+                      <Star className="w-3 h-3 fill-brass text-brass" /> {String(bestDeal.rating)}
                     </span>
                   </div>
-                  <p className="text-xs text-[#6B655E]">
-                    {String(bestDeal.restaurant)} · <span className="uppercase font-bold">{String(bestDeal.platform)}</span> · {String(bestDeal.eta_mins)} mins
+                  <p className="text-[13px] text-ink-3">
+                    {String(bestDeal.restaurant)} · <span className="uppercase">{String(bestDeal.platform)}</span> ·{" "}
+                    <span className="font-mono-num">{String(bestDeal.eta_mins)} min</span>
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-[#FAF7F2] p-3.5 space-y-1 text-xs">
+                <dl className="ledger-well p-3.5 space-y-1.5 text-[13px]">
                   <div className="flex justify-between">
-                    <span>Base Dish Price</span>
-                    <span className="font-bold tabular-nums">{formatINR(Number(bestDeal.base_price))}</span>
+                    <dt>Base dish price</dt>
+                    <dd className="font-mono-num">{formatINR(Number(bestDeal.base_price))}</dd>
                   </div>
-                  <div className="flex justify-between text-[#6B655E]">
-                    <span>Delivery + Packaging + Platform + GST</span>
-                    <span className="tabular-nums">+{formatINR(Number(bestDeal.convenience_tax))}</span>
+                  <div className="flex justify-between text-ink-3">
+                    <dt>Delivery + packaging + platform + GST</dt>
+                    <dd className="font-mono-num text-verm-ink">+{formatINR(Number(bestDeal.convenience_tax))}</dd>
                   </div>
                   {Number(bestDeal.coupon_discount) > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-semibold">
-                      <span>Coupon Discount</span>
-                      <span className="tabular-nums">-{formatINR(Number(bestDeal.coupon_discount))}</span>
+                    <div className="flex justify-between text-jade-ink">
+                      <dt>Coupon discount</dt>
+                      <dd className="font-mono-num">−{formatINR(Number(bestDeal.coupon_discount))}</dd>
                     </div>
                   )}
-                  <div className="flex justify-between pt-1.5 border-t border-[#EAE2D6] text-sm font-extrabold text-[#122620]">
-                    <span>True Landed Total</span>
-                    <span className="tabular-nums">{formatINR(Number(bestDeal.landed_cost_inr))}</span>
+                  <div className="flex justify-between pt-2 border-t border-line text-sm text-ink">
+                    <dt className="font-medium">True landed total</dt>
+                    <dd className="font-mono-num font-medium">{formatINR(Number(bestDeal.landed_cost_inr))}</dd>
                   </div>
-                </div>
+                </dl>
 
                 {expensiveDeal && (
-                  <p className="text-xs text-[#6B655E]">
-                    Compared vs. {String(expensiveDeal.restaurant)} ({formatINR(Number(expensiveDeal.landed_cost_inr))} landed incl.{" "}
-                    {formatINR(Number(expensiveDeal.convenience_tax))} hidden fees).
+                  <p className="text-[13px] text-ink-3">
+                    Compared with {String(expensiveDeal.restaurant)} (<span className="font-mono-num">{formatINR(Number(expensiveDeal.landed_cost_inr))}</span> landed incl.{" "}
+                    <span className="font-mono-num">{formatINR(Number(expensiveDeal.convenience_tax))}</span> hidden fees).
                   </p>
                 )}
 
-                {Number(result.delivery_swap_savings_inr || 0) > 0 && (
-                  <button
-                    onClick={() => claim(Number(result.delivery_swap_savings_inr), `Swapped to ${bestDeal.restaurant}`)}
-                    className="w-full rounded-2xl bg-[#0F766E] hover:bg-emerald-800 text-white py-2.5 text-xs font-extrabold cursor-pointer"
-                  >
-                    I Picked the Smarter Deal — Claim {formatINR(Number(result.delivery_swap_savings_inr))}!
+                {swapSave > 0 && (
+                  <button onClick={() => claim(swapSave, `Swapped to ${bestDeal.restaurant}`)} className="btn btn-jade w-full h-11 rounded-xl">
+                    I picked the smarter deal: claim <span className="font-mono-num">{formatINR(swapSave)}</span>
                   </button>
                 )}
               </>
             ) : (
-              <p className="text-sm text-[#6B655E]">No restaurants met your rating/dietary filter — check the home recipe!</p>
+              <div className="empty-state">No restaurants met your rating or dietary filter. Try the home recipe.</div>
             )}
-          </div>
+          </article>
 
-          {/* Card 2: 15-Min Easy Home Recipe */}
+          {/* Cook it instead (dusk panel) */}
           {recipe && (
-            <div className="rounded-3xl bg-[#122620] text-white p-5 space-y-3">
+            <article className="dusk-panel rounded-[18px] px-[22px] py-5 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-amber-300 text-xs font-extrabold uppercase tracking-wider">
-                  <ChefHat className="w-4 h-4" /> Cook It Instead ({recipe.prep_mins + recipe.cook_mins} min)
-                </div>
-                <span className="text-xs font-extrabold bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full">
-                  Save {formatINR(recipe.savings_vs_delivery_inr)}
+                <span className="hero-kicker inline-flex items-center gap-1.5">
+                  <ChefHat className="w-4 h-4" /> {t("food_cook_instead")} · {recipe.prep_mins + recipe.cook_mins} min
                 </span>
+                <span className="rounded-full bg-jade/20 text-jade font-mono-num text-xs px-2.5 py-1">save {formatINR(recipe.savings_vs_delivery_inr)}</span>
               </div>
 
               <div>
-                <h4 className="text-lg font-extrabold">{recipe.title}</h4>
-                <p className="text-xs text-emerald-100/75">
-                  Home cost: <strong className="text-white">{formatINR(recipe.estimated_home_cost_inr)}</strong> · {recipe.difficulty} ·{" "}
-                  <span className="opacity-75">via {String(result.recipe_model_used)}</span>
+                <h4 className="font-editorial text-[22px]">{recipe.title}</h4>
+                <p className="text-[13px] text-hero-ink-2">
+                  Home cost <b className="font-mono-num text-hero-ink">{formatINR(recipe.estimated_home_cost_inr)}</b> · {recipe.difficulty} ·{" "}
+                  <span className="text-hero-ink-3">via {String(result.recipe_model_used)}</span>
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-white/10 p-3 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase text-amber-300">Ingredients</p>
-                <ul className="text-xs space-y-0.5 text-emerald-50">
+              <div className="rounded-[14px] glass-soft p-3.5 space-y-1.5">
+                <p className="hero-kicker">Ingredients</p>
+                <ul className="text-[13px] space-y-0.5 text-hero-ink">
                   {recipe.ingredients.map((ing, i) => (
                     <li key={i}>• {ing}</li>
                   ))}
                 </ul>
               </div>
 
-              <ol className="text-xs space-y-1.5 text-emerald-100 list-decimal pl-4">
-                {recipe.steps.map((s, i) => (
-                  <li key={i}>{s}</li>
+              <ol className="text-[13px] space-y-1.5 text-hero-ink-2 list-decimal pl-4 marker:font-mono-num marker:text-hero-accent">
+                {recipe.steps.map((st, i) => (
+                  <li key={i}>{st}</li>
                 ))}
               </ol>
 
               <div className="flex gap-2 pt-1">
-                <button
-                  onClick={() => speakRecipeSteps(recipe)}
-                  disabled={speakingRecipe}
-                  className="flex-1 rounded-2xl bg-white/15 hover:bg-white/25 text-white py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" /> {speakingRecipe ? "Speaking..." : "Cook With Me (Voice)"}
+                <button onClick={() => speakRecipeSteps(recipe)} disabled={speakingRecipe} className="btn flex-1 h-11 rounded-xl glass-soft text-hero-ink">
+                  <Volume2 className="w-4 h-4" /> {speakingRecipe ? "Speaking…" : t("food_cook_voice")}
                 </button>
                 <button
                   onClick={() => claim(recipe.savings_vs_delivery_inr, `Cooked ${recipe.title} instead of ordering`)}
-                  className="flex-1 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white py-2.5 text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="btn btn-cream flex-1 h-11 rounded-xl"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> Claim {formatINR(recipe.savings_vs_delivery_inr)}
+                  <Sparkles className="w-4 h-4" /> Claim <span className="font-mono-num">{formatINR(recipe.savings_vs_delivery_inr)}</span>
                 </button>
               </div>
-            </div>
+            </article>
           )}
         </div>
       )}

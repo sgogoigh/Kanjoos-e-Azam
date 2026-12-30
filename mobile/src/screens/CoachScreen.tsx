@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { getApiBase, getToken, mobileApi } from "../lib/api";
 import { playBase64AudioNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
-import { COLORS } from "../theme/colors";
+import { FONTS, HERO, PALETTE, TYPE, WEIGHT } from "../theme/tokens";
 import type { UserProfile } from "../types/api";
 
 interface Turn {
@@ -148,7 +148,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
           <Text style={styles.sub}>{user.preferred_language} · {user.persona} · Sarvam Streaming</Text>
         </View>
         <TouchableOpacity
-          style={[styles.callBtn, callActive && { backgroundColor: COLORS.rose }]}
+          style={[styles.callBtn, callActive && { backgroundColor: PALETTE.vermilion }]}
           onPress={toggleLiveCall}
         >
           <Text style={styles.callText}>{callActive ? "📵 End" : "📞 Live"}</Text>
@@ -161,7 +161,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
       <ScrollView style={styles.chat} contentContainerStyle={{ padding: 14, gap: 10 }}>
         {turns.map((t, i) => (
           <View key={i} style={[styles.bubble, t.role === "user" ? styles.userBubble : styles.coachBubble]}>
-            <Text style={[styles.bubbleText, t.role === "user" && { color: "#fff" }]}>{t.text}</Text>
+            <Text style={[styles.bubbleText, t.role === "user" && { color: HERO.creamInk }]}>{t.text}</Text>
             {t.audio?.audio_base64 && (
               <TouchableOpacity
                 style={styles.replayBtn}
@@ -172,45 +172,47 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
             )}
           </View>
         ))}
-        {busy && <ActivityIndicator color={COLORS.emerald} />}
+        {busy && <ActivityIndicator color={HERO.accent} />}
       </ScrollView>
 
       <View style={styles.inputBar}>
-        <TouchableOpacity style={[styles.micBtn, recording && { backgroundColor: COLORS.rose }]} onPress={toggleMic}>
+        <TouchableOpacity style={[styles.micBtn, recording && { backgroundColor: PALETTE.rose, borderWidth: 3, borderColor: HERO.accent }]} onPress={toggleMic}>
           <Text style={{ fontSize: 18 }}>{recording ? "⏹" : "🎙️"}</Text>
         </TouchableOpacity>
         <TextInput
           value={input}
           onChangeText={setInput}
           placeholder={`Ask in ${user.preferred_language}...`}
+          placeholderTextColor={HERO.ink3}
           style={styles.input}
         />
         <TouchableOpacity style={styles.sendBtn} onPress={() => sendText()} disabled={busy}>
-          <Text style={{ color: "#fff", fontWeight: "800", fontSize: 13 }}>Ask</Text>
+          <Text style={{ color: HERO.creamInk, fontWeight: WEIGHT.medium, fontSize: 13, fontFamily: FONTS.sans }}>Ask</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+// Munim-ji voice screen on the Jharokha Dusk night panel (mirrors the web dusk-panel).
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.canvas },
-  banner: { backgroundColor: COLORS.pine, padding: 16, flexDirection: "row", alignItems: "center", gap: 10 },
-  title: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  sub: { color: "#A7F3D0", fontSize: 11, marginTop: 2 },
-  briefBtn: { backgroundColor: COLORS.amber, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
-  briefText: { color: COLORS.pine, fontSize: 12, fontWeight: "800" },
-  callBtn: { backgroundColor: COLORS.emerald, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12 },
-  callText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  screen: { flex: 1, backgroundColor: HERO.panel },
+  banner: { backgroundColor: HERO.base, padding: 16, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderColor: HERO.glassLine },
+  title: { ...TYPE.title, color: HERO.ink },
+  sub: { ...TYPE.kicker, color: HERO.ink3, marginTop: 4 },
+  briefBtn: { backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  briefText: { color: HERO.ink, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
+  callBtn: { backgroundColor: HERO.cream, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  callText: { color: HERO.creamInk, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
   chat: { flex: 1 },
   bubble: { maxWidth: "85%", borderRadius: 18, padding: 12 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: COLORS.pine },
-  coachBubble: { alignSelf: "flex-start", backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
-  bubbleText: { fontSize: 13, color: COLORS.text, lineHeight: 19 },
+  userBubble: { alignSelf: "flex-end", backgroundColor: HERO.cream },
+  coachBubble: { alignSelf: "flex-start", backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine },
+  bubbleText: { ...TYPE.body, color: HERO.ink, lineHeight: 21 },
   replayBtn: { marginTop: 8, alignSelf: "flex-start" },
-  replayText: { color: COLORS.emerald, fontSize: 11, fontWeight: "800" },
-  inputBar: { flexDirection: "row", gap: 8, padding: 12, backgroundColor: COLORS.surface, borderTopWidth: 1, borderColor: COLORS.border, alignItems: "center" },
-  micBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: COLORS.saffron, alignItems: "center", justifyContent: "center" },
-  input: { flex: 1, backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
-  sendBtn: { backgroundColor: COLORS.pine, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14 },
+  replayText: { color: HERO.accent, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
+  inputBar: { flexDirection: "row", gap: 8, padding: 12, backgroundColor: HERO.base, borderTopWidth: 1, borderColor: HERO.glassLine, alignItems: "center" },
+  micBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: PALETTE.vermilion, alignItems: "center", justifyContent: "center" },
+  input: { flex: 1, backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: HERO.ink, fontFamily: FONTS.sans },
+  sendBtn: { backgroundColor: HERO.cream, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14 },
 });

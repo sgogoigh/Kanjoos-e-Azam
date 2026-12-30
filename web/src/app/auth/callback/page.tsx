@@ -20,10 +20,14 @@ function CallbackHandler() {
   }, [params, router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2]">
-      <div className="rounded-2xl bg-white border border-[#EAE2D6] px-8 py-6 text-center shadow-sm">
-        <p className="text-lg font-bold text-[#122620]">Signing you into Kanjoos-e-Azam...</p>
-        <p className="text-sm text-[#6B655E] mt-1">Finishing Google OAuth session</p>
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="ledger-sheet px-8 py-7 text-center max-w-sm w-full" role="status" aria-live="polite">
+        <div className="mx-auto mb-4 h-11 w-11 monogram text-xl">
+          क
+        </div>
+        <p className="font-editorial text-xl text-ink">Signing you into Kanjoos-e-Azam…</p>
+        <p className="ledger-kicker mt-2">Finishing Google OAuth session</p>
+        <div className="skeleton h-1.5 mt-5" />
       </div>
     </div>
   );
@@ -31,7 +35,7 @@ function CallbackHandler() {
 
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <CallbackHandler />
     </Suspense>
   );

@@ -149,25 +149,25 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
   return (
     <div className="space-y-6">
       {/* Editorial Section Masthead */}
-      <div className="ledger-rule-top py-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="ledger-kicker">01 · PERSONALIZATION &amp; DAILY RULES</p>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1">{t("nav_preferences")}</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+          <h2 className="font-editorial font-light text-[30px] sm:text-[36px] leading-tight tracking-[-0.02em] mt-1.5">{t("nav_preferences")}</h2>
+          <p className="text-[13.5px] text-ink-2 mt-1 max-w-3xl">
             Tailor appearance, 22-language script &amp; voice persona, monthly Safe-to-Spend math, and commute rules.
           </p>
         </div>
         <button
           onClick={handleSaveAll}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-jade)] text-white px-4 py-2.5 text-xs font-bold tracking-wide hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          className="btn btn-jade h-10 px-4 tracking-wide disabled:opacity-50"
         >
           <Check className="w-4 h-4" /> {saving ? "Saving..." : "Save All Preferences"}
         </button>
       </div>
 
       {banner && (
-        <div className="ledger-sheet px-4 py-3 border-l-[3px] border-l-[var(--accent-jade)] text-xs font-semibold">
+        <div className="ledger-sheet px-4 py-3 border-l-[3px] border-l-jade text-xs font-medium">
           {banner}
         </div>
       )}
@@ -177,9 +177,9 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
         <div className="flex items-center justify-between">
           <div>
             <p className="ledger-kicker">APPEARANCE</p>
-            <h3 className="font-editorial text-lg font-semibold mt-0.5">Surface Theme</h3>
+            <h3 className="font-editorial text-xl mt-0.5">Surface Theme</h3>
           </div>
-          <span className="font-mono-num text-[11px] px-2.5 py-1 rounded border border-[var(--border-subtle)] text-[var(--text-muted)]">
+          <span className="font-mono-num text-xs px-2.5 py-1 rounded border border-line text-ink-3">
             {theme.toUpperCase()}
           </span>
         </div>
@@ -190,16 +190,16 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
             onClick={() => setTheme("light")}
             className={`text-left p-4 rounded-xl border transition cursor-pointer flex items-start gap-3 ${
               theme === "light"
-                ? "border-[var(--accent-vermilion)] bg-[var(--accent-vermilion-soft)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                ? "border-verm bg-verm-soft"
+                : "border-line bg-well"
             }`}
           >
-            <div className="h-9 w-9 rounded-lg bg-[#F4EFE6] border border-[#DCD3C3] text-[#181614] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-parch border border-line-strong text-ink flex items-center justify-center shrink-0">
               <Sun className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-sm font-bold">Bahi-Khata Paper (Light)</p>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              <p className="text-sm font-medium">Bahi-Khata Paper (Light)</p>
+              <p className="text-xs text-ink-3 mt-0.5">
                 Warm archival vellum, hairline dot grid, deep botanical ink &amp; sindoor accents.
               </p>
             </div>
@@ -210,16 +210,16 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
             onClick={() => setTheme("dark")}
             className={`text-left p-4 rounded-xl border transition cursor-pointer flex items-start gap-3 ${
               theme === "dark"
-                ? "border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                ? "border-[var(--accent-brass)] bg-brass-soft"
+                : "border-line bg-well"
             }`}
           >
-            <div className="h-9 w-9 rounded-lg bg-[#0D1110] border border-[#394842] text-[#E5AF56] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-night border border-line-strong text-brass-ink flex items-center justify-center shrink-0">
               <Moon className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-sm font-bold">Midnight Obsidian &amp; Brass (Dark)</p>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              <p className="text-sm font-medium">Midnight Obsidian &amp; Brass (Dark)</p>
+              <p className="text-xs text-ink-3 mt-0.5">
                 Low-glare charcoal lacquer, burnished brass numerals &amp; jade accents for night reviews.
               </p>
             </div>
@@ -232,8 +232,8 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="ledger-kicker">SARVAM MULTILINGUAL INTERFACE</p>
-            <h3 className="font-editorial text-lg font-semibold mt-0.5 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[var(--accent-jade)]" /> Language, Script &amp; Voice Persona
+            <h3 className="font-editorial text-xl mt-0.5 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-jade-ink" /> Language, Script &amp; Voice Persona
             </h3>
           </div>
           <div className="flex gap-1.5">
@@ -247,10 +247,10 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
                 key={val}
                 type="button"
                 onClick={() => setSpeechStyle(val)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                   speechStyle === val
-                    ? "bg-[var(--text-primary)] text-[var(--bg-surface)] border-[var(--text-primary)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
+                    ? "bg-ink text-parch border-ink"
+                    : "border-line bg-well text-ink-3"
                 }`}
               >
                 {lbl}
@@ -265,7 +265,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
             <select
               value={preferredLanguage}
               onChange={(e) => setPreferredLanguage(e.target.value)}
-              className="w-full ledger-input px-3 py-2.5 text-sm font-semibold"
+              className="w-full ledger-input px-3 py-2.5 text-sm font-medium"
             >
               {languages.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -274,7 +274,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               ))}
             </select>
           </div>
-          <div className="rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+          <div className="rounded-lg bg-well border border-line p-3 text-xs text-ink-2">
             <p className="ledger-kicker mb-1">FULL UI LOCALIZATION</p>
             Switching language dynamically translates every navigation tab, KPI card, button, and voice nudge into your selected script via Sarvam AI.
           </div>
@@ -289,24 +289,24 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
                 onClick={() => setPersona(p.id)}
                 className={`rounded-xl p-3.5 border cursor-pointer transition space-y-2 ${
                   active
-                    ? "border-[var(--accent-vermilion)] bg-[var(--accent-vermilion-soft)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                    ? "border-verm bg-verm-soft"
+                    : "border-line bg-well"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold">{p.label}</span>
+                  <span className="text-sm font-medium">{p.label}</span>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       previewPersonaVoice(p);
                     }}
-                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-bold bg-[var(--bg-surface)] border border-[var(--border-subtle)] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium bg-sheet border border-line cursor-pointer"
                   >
                     <Volume2 className="w-3 h-3" /> {previewing === p.id ? "..." : "Hear"}
                   </button>
                 </div>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">{p.tagline}</p>
+                <p className="text-xs text-ink-3 leading-relaxed">{p.tagline}</p>
               </div>
             );
           })}
@@ -318,11 +318,11 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="ledger-kicker">DAILY SAFE-TO-SPEND FORMULA</p>
-            <h3 className="font-editorial text-lg font-semibold mt-0.5">Monthly Budget &amp; Micro-Saving Rules</h3>
+            <h3 className="font-editorial text-xl mt-0.5">Monthly Budget &amp; Micro-Saving Rules</h3>
           </div>
           <div className="text-right">
             <span className="ledger-kicker block">ESTIMATED DAILY LIMIT</span>
-            <span className="font-mono-num text-xl font-bold text-[var(--accent-jade)]">
+            <span className="font-mono-num text-xl font-medium text-jade-ink">
               {formatINR(estimatedDaily)} / day
             </span>
           </div>
@@ -335,7 +335,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               type="number"
               value={income}
               onChange={(e) => setIncome(e.target.value)}
-              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-semibold"
+              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-medium"
             />
           </div>
           <div className="space-y-1">
@@ -344,7 +344,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               type="number"
               value={fixedBills}
               onChange={(e) => setFixedBills(e.target.value)}
-              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-semibold"
+              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-medium"
             />
           </div>
           <div className="space-y-1">
@@ -353,17 +353,17 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               type="number"
               value={savingsTarget}
               onChange={(e) => setSavingsTarget(e.target.value)}
-              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-semibold"
+              className="w-full ledger-input px-3 py-2.5 font-mono-num text-sm font-medium"
             />
           </div>
         </div>
 
-        <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Coins className="w-4 h-4 text-[var(--accent-brass)]" />
+            <Coins className="w-4 h-4 text-brass-ink" />
             <div>
-              <p className="text-xs font-bold">Chillar Round-Up Auto-Sweep</p>
-              <p className="text-[11px] text-[var(--text-muted)]">Automatically sweep spare rupee change into your top Goal Jar</p>
+              <p className="text-xs font-medium">Chillar Round-Up Auto-Sweep</p>
+              <p className="text-xs text-ink-3">Automatically sweep spare rupee change into your top Goal Jar</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -375,10 +375,10 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
                   setChillarEnabled(true);
                   setChillarRoundTo(tier);
                 }}
-                className={`px-2.5 py-1 rounded text-xs font-mono-num font-bold border cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-xs font-mono-num font-medium border cursor-pointer ${
                   chillarEnabled && chillarRoundTo === tier
-                    ? "bg-[var(--accent-jade)] text-white border-[var(--accent-jade)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                    ? "bg-jade-ink text-on-accent border-jade"
+                    : "border-line bg-well"
                 }`}
               >
                 ₹{tier}
@@ -387,7 +387,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
             <button
               type="button"
               onClick={() => setChillarEnabled(!chillarEnabled)}
-              className="px-2.5 py-1 rounded text-xs font-bold border border-[var(--border-subtle)] cursor-pointer"
+              className="px-2.5 py-1 rounded text-xs font-medium border border-line cursor-pointer"
             >
               {chillarEnabled ? "ON" : "OFF"}
             </button>
@@ -400,15 +400,15 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="ledger-kicker">COMMUTE ENGINE</p>
-            <h3 className="font-editorial text-lg font-semibold mt-0.5 flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[var(--accent-jade)]" /> City &amp; Public Transit Preference
+            <h3 className="font-editorial text-xl mt-0.5 flex items-center gap-2">
+              <Compass className="w-4 h-4 text-jade-ink" /> City &amp; Public Transit Preference
             </h3>
           </div>
           <button
             type="button"
             onClick={handleDetectGPS}
             disabled={detecting}
-            className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-inset)] px-3 py-1.5 text-xs font-bold cursor-pointer"
+            className="rounded-lg border border-line-strong bg-well px-3 py-1.5 text-xs font-medium cursor-pointer"
           >
             {detecting ? "Locating..." : "Detect City via GPS"}
           </button>
@@ -420,10 +420,10 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               key={c}
               type="button"
               onClick={() => setCity(c)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                 city === c
-                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)] border-[var(--text-primary)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-secondary)]"
+                  ? "bg-ink text-parch border-ink"
+                  : "border-line bg-well text-ink-2"
               }`}
             >
               {c}
@@ -446,23 +446,23 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
               onClick={() => setTransitPref(id)}
               className={`p-3 rounded-lg border text-left cursor-pointer ${
                 transitPref === id
-                  ? "border-[var(--accent-jade)] bg-[var(--accent-jade-soft)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-inset)]"
+                  ? "border-jade bg-jade-soft"
+                  : "border-line bg-well"
               }`}
             >
-              <p className="text-xs font-bold">{title}</p>
-              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{desc}</p>
+              <p className="text-xs font-medium">{title}</p>
+              <p className="text-xs text-ink-3 mt-0.5">{desc}</p>
             </button>
           ))}
         </div>
       </section>
 
       {/* 05: Segregated Preference Reset (Non-Destructive to Ledger Data) */}
-      <section className="ledger-sheet p-5 border-l-[3px] border-l-[var(--accent-brass)] flex flex-wrap items-center justify-between gap-4">
+      <section className="ledger-sheet p-5 border-l-[3px] border-l-brass flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="ledger-kicker">PREFERENCE RESET (SAFE)</p>
-          <h4 className="text-sm font-bold mt-0.5">Reset Preferences to Factory Defaults</h4>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+          <h4 className="text-sm font-medium mt-0.5">Reset Preferences to Factory Defaults</h4>
+          <p className="text-xs text-ink-3 mt-0.5">
             Resets theme (Light), language (English India), persona, city (Bengaluru), transit preference &amp; Chillar defaults. Your expenses, goals, splits, and vault documents remain 100% intact.
           </p>
         </div>
@@ -470,7 +470,7 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3.5 py-2 text-xs font-bold hover:bg-[var(--bg-inset)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3.5 py-2 text-xs font-medium hover:bg-well cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset Preferences
           </button>
@@ -479,14 +479,14 @@ export default function PreferencesPanel({ user, onUserUpdated, onRefreshWorkspa
             <button
               type="button"
               onClick={() => setConfirmReset(false)}
-              className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleResetPreferences}
-              className="rounded-lg bg-[var(--accent-vermilion)] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+              className="btn btn-voice h-10 px-4"
             >
               Confirm Preference Reset
             </button>

@@ -97,6 +97,13 @@ export function I18nProvider({ languageCode, children }: { languageCode: string;
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState("base-en");
 
+  // Expose the active language on <html lang> so Indic line-height rules in globals.css apply.
+  useEffect(() => {
+    try {
+      document.documentElement.lang = languageCode || "en-IN";
+    } catch {}
+  }, [languageCode]);
+
   useEffect(() => {
     const lang = languageCode || "en-IN";
     if (lang === "en-IN") {

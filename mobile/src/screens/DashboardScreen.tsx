@@ -18,6 +18,7 @@ import { formatINR, REGIONAL_VOICE_HINTS } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue, newOfflineRequestId } from "../lib/offlineQueue";
 import { COLORS } from "../theme/colors";
+import { FONTS, HERO, PALETTE, TYPE, WEIGHT } from "../theme/tokens";
 import type { DashboardSummary, Nudge, UserProfile } from "../types/api";
 
 interface Props {
@@ -217,7 +218,7 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
                 styles.barFill,
                 {
                   width: `${Math.min(100, Math.max(0, budget.pct_used_today))}%`,
-                  backgroundColor: budget.status === "over" ? "#FB7185" : budget.status === "caution" ? "#F59E0B" : "#10B981",
+                  backgroundColor: budget.status === "over" ? HERO.fillOver : budget.status === "caution" ? HERO.fillCaution : HERO.fill,
                 },
               ]}
             />
@@ -351,24 +352,50 @@ const styles = StyleSheet.create({
   settingsText: { fontSize: 12, fontWeight: "800", color: COLORS.pine },
   offlineBanner: { backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#F59E0B", borderRadius: 16, padding: 12 },
   offlineBannerText: { fontSize: 12, fontWeight: "800", color: "#92400E", textAlign: "center" },
-  heroCard: { backgroundColor: COLORS.pine, borderRadius: 24, padding: 18, gap: 8 },
-  heroLabel: { color: "#6EE7B7", fontSize: 11, fontWeight: "800", letterSpacing: 0.8 },
-  heroAmount: { color: "#fff", fontSize: 38, fontWeight: "800" },
-  heroSub: { color: "#D1FAE5", fontSize: 12, fontWeight: "600" },
-  barTrack: { height: 10, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.16)", overflow: "hidden", marginTop: 4 },
+  // Jharokha Dusk hero: night-violet card, mono kicker, light serif amount, saffron progress.
+  heroCard: {
+    backgroundColor: HERO.base,
+    borderRadius: 22,
+    padding: 18,
+    gap: 8,
+    borderBottomWidth: 3,
+    borderBottomColor: PALETTE.saffron,
+    shadowColor: PALETTE.night,
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 6,
+  },
+  heroLabel: { ...TYPE.kicker, color: HERO.ink3 },
+  heroAmount: { ...TYPE.amountHero, color: HERO.ink },
+  heroSub: { fontFamily: FONTS.sans, color: HERO.ink2, fontSize: 12, fontWeight: WEIGHT.regular },
+  barTrack: { height: 6, borderRadius: 99, backgroundColor: HERO.track, overflow: "hidden", marginTop: 4 },
   barFill: { height: "100%", borderRadius: 99 },
   metricRow: { flexDirection: "row", gap: 8, marginTop: 8 },
-  metricBox: { flex: 1, backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 14, padding: 10 },
-  metricLabel: { color: "#D1FAE5", fontSize: 10, fontWeight: "700" },
-  metricValAmber: { color: "#FBBF24", fontSize: 15, fontWeight: "800", marginTop: 2 },
-  metricValRose: { color: "#FDA4AF", fontSize: 15, fontWeight: "800", marginTop: 2 },
-  metricValGreen: { color: "#6EE7B7", fontSize: 15, fontWeight: "800", marginTop: 2 },
+  metricBox: { flex: 1, backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, borderRadius: 14, padding: 10 },
+  metricLabel: { fontFamily: FONTS.sans, color: HERO.ink3, fontSize: 12, fontWeight: WEIGHT.regular },
+  metricValAmber: { ...TYPE.amountMono, color: HERO.accent, marginTop: 2 },
+  metricValRose: { ...TYPE.amountMono, color: HERO.ink, marginTop: 2 },
+  metricValGreen: { ...TYPE.amountMono, color: HERO.ink, marginTop: 2 },
   card: { backgroundColor: COLORS.surface, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border, padding: 16, gap: 10 },
   cardTitle: { fontSize: 14, fontWeight: "800", color: COLORS.pine },
   sectionHeading: { fontSize: 14, fontWeight: "800", color: COLORS.pine },
   captureRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  micBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: COLORS.saffron, alignItems: "center", justifyContent: "center" },
-  micBtnRecording: { backgroundColor: COLORS.rose },
+  // Voice capture mic: round vermilion orb, rose while recording (matches the web btn-voice).
+  micBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: PALETTE.vermilion,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: PALETTE.vermilion,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  micBtnRecording: { backgroundColor: PALETTE.rose, borderWidth: 3, borderColor: HERO.accent },
   micIcon: { fontSize: 20 },
   input: { flex: 1, backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
   logBtn: { backgroundColor: COLORS.pine, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14 },

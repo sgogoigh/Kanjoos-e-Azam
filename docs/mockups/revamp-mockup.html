@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kanjoos-e-Azam — Revamp mockup ("Jharokha Dusk")</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --night:#151638; --violet:#3B2A5E; --rose:#C85A76; --saffron:#F2A541; --brass:#D9A55B; --brass-soft:#F3E3C3;
+    --jade:#1F9E7A; --jade-soft:#DDF1E9; --vermilion:#D9502F; --verm-soft:#F8E1D9; --indigo:#4B47A8;
+    --parch:#F7F0E4; --sheet:rgba(255,252,246,.78); --ink:#1E1B17; --ink-2:#514A40; --ink-3:#857C6E; --line:rgba(80,62,34,.13);
+    --serif:"Fraunces",Georgia,serif; --sans:"Plus Jakarta Sans","Noto Sans Devanagari",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);font-weight:400;background:#0c0a16;color:var(--ink);-webkit-font-smoothing:antialiased}
+  .screen{width:1440px;height:900px;position:relative;overflow:hidden;margin:0 auto 40px}
+  .kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---------- Desktop overview (light) ---------- */
+  .desk{background:url(assets/jaali-paper.svg) center/cover;display:grid;grid-template-columns:250px 1fr}
+  .side{padding:26px 18px;border-right:1px solid var(--line);background:rgba(241,232,216,.55);backdrop-filter:blur(8px);display:flex;flex-direction:column}
+  .brand{display:flex;gap:11px;align-items:center;padding:0 8px 26px}
+  .brand i{width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,var(--night),var(--violet) 55%,var(--rose));display:grid;place-items:center;font-style:normal;font-family:var(--serif);color:var(--brass-soft);font-size:19px}
+  .brand b{font-family:var(--serif);font-weight:400;font-size:18px;letter-spacing:-.01em;display:block;white-space:nowrap}
+  .brand small{font-size:11.5px;color:var(--ink-3)}
+  .grp{margin:14px 8px 6px}
+  .nav{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--ink-2)}
+  .nav svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+  .nav.on{background:rgba(255,252,246,.9);color:var(--ink);box-shadow:0 1px 0 var(--line),0 6px 18px -12px rgba(80,62,34,.4)}
+  .nav.on svg{color:var(--vermilion);opacity:1}
+  .side .sp{flex:1}
+  .streak{margin:0 4px;padding:14px;border-radius:14px;background:linear-gradient(140deg,rgba(242,165,65,.18),rgba(200,90,118,.12));border:1px solid rgba(217,165,91,.35);font-size:13px;color:var(--ink-2)}
+  .streak b{font-family:var(--serif);font-weight:400;font-size:24px;color:var(--ink);display:block;margin-top:2px}
+
+  .main{padding:26px 34px;display:flex;flex-direction:column;gap:20px;min-width:0}
+  .head{display:flex;align-items:flex-end;gap:16px}
+  .head h1{font-family:var(--serif);font-weight:300;font-size:40px;letter-spacing:-.02em;line-height:1}
+  .head h1 em{font-style:italic;color:var(--rose)}
+  .head .sp{flex:1}
+  .pill{font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,252,246,.8);color:var(--ink-2)}
+  .mic{height:42px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:10px;color:#fff;font-size:14px;font-weight:500;background:linear-gradient(120deg,var(--vermilion),var(--rose));box-shadow:0 12px 28px -12px rgba(217,80,47,.7)}
+  .mic span{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:12px}
+
+  .mast{height:270px;border-radius:22px;background:url(assets/jharokha-dusk.svg) center 70%/cover;position:relative;overflow:hidden;display:grid;grid-template-columns:1.2fr 1fr;color:#FFF4E2;box-shadow:0 30px 60px -34px rgba(40,20,60,.7)}
+  .mast::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,22,56,.55),rgba(21,22,56,0) 70%);pointer-events:none}
+  .dialwrap{position:relative;z-index:1;display:flex;align-items:center;gap:26px;padding:0 34px}
+  .dial{width:220px;height:130px;position:relative}
+  .dial .pct{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-family:var(--mono);font-size:12px;color:rgba(255,244,226,.75)}
+  .mast .kicker{color:rgba(255,231,194,.8)}
+  .amt{font-family:var(--serif);font-weight:300;font-size:64px;letter-spacing:-.03em;line-height:1;margin:10px 0 6px}
+  .amt small{font-family:var(--mono);font-size:14px;color:rgba(255,244,226,.6);letter-spacing:0;margin-left:6px}
+  .sub{font-size:13.5px;color:rgba(255,244,226,.8);display:flex;gap:18px}
+  .sub b{font-family:var(--mono);font-weight:500;color:#fff}
+  .tele{position:relative;z-index:1;margin:24px 24px 24px 0;display:grid;grid-template-columns:1fr 1fr;border-radius:16px;overflow:hidden;background:rgba(21,22,56,.38);border:1px solid rgba(255,231,194,.2);backdrop-filter:blur(14px)}
+  .tele div{padding:18px 20px;border-right:1px solid rgba(255,231,194,.14);border-bottom:1px solid rgba(255,231,194,.14)}
+  .tele div:nth-child(2n){border-right:0}.tele div:nth-child(n+3){border-bottom:0}
+  .tele p{font-size:12px;color:rgba(255,231,194,.75)}
+  .tele b{display:block;font-family:var(--mono);font-weight:400;font-size:22px;margin-top:6px;color:#fff}
+
+  .row{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;flex:1;min-height:0}
+  .sheet{background:var(--sheet);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(8px);padding:20px 22px}
+  .sheet h3{font-family:var(--serif);font-weight:400;font-size:22px;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:baseline}
+  .sheet h3 span{font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.08em}
+  .nudge{margin-top:14px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--line);display:grid;grid-template-columns:4px 1fr auto;gap:14px;align-items:center}
+  .nudge i{align-self:stretch;border-radius:4px}
+  .nudge b{font-weight:500;font-size:14px;display:block}
+  .nudge p{font-size:13px;color:var(--ink-2);margin-top:3px;line-height:1.5}
+  .save{font-family:var(--mono);font-size:12px;padding:5px 9px;border-radius:999px;background:var(--jade-soft);color:var(--jade)}
+  .tiers{display:flex;height:10px;border-radius:9px;overflow:hidden;margin:16px 0 12px}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--ink-2)}
+  .legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;background:var(--c)}
+  .tx{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--line)}
+  .tx:last-child{border-bottom:0}
+  .tx .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px}
+  .tx b{font-weight:500;font-size:14px;display:block}
+  .tx small{font-size:12px;color:var(--ink-3)}
+  .tx .a{font-family:var(--mono);font-size:14px;text-align:right}
+  .tag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:6px;margin-left:6px;vertical-align:1px}
+
+  /* ---------- Mobile (dark) ---------- */
+  .mob{background:url(assets/jharokha-dusk.svg) center/cover;color:#FFF4E2}
+  .mob::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,12,32,.82) 0%,rgba(14,12,32,.35) 45%,rgba(14,12,32,0) 70%)}
+  .pitch{position:absolute;left:96px;top:190px;width:440px;z-index:1}
+  .pitch .kicker{color:var(--saffron)}
+  .pitch h2{font-family:var(--serif);font-weight:300;font-size:62px;line-height:1.02;letter-spacing:-.025em;margin:18px 0 20px}
+  .pitch h2 em{font-style:italic;color:#FFC98A}
+  .pitch p{font-size:16.5px;line-height:1.7;color:rgba(255,244,226,.78)}
+  .langs{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+  .langs span{font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,231,194,.25);background:rgba(255,255,255,.06);backdrop-filter:blur(8px)}
+  .phone{position:absolute;top:80px;width:330px;height:690px;border-radius:46px;padding:12px;background:#0B0A14;box-shadow:0 50px 90px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,231,194,.18);z-index:1}
+  .phone .scr{width:100%;height:100%;border-radius:36px;overflow:hidden;background:#100E1C;position:relative;font-size:13px}
+  .p1{left:640px}.p2{left:1010px;top:120px}
+  .notch{width:110px;height:28px;border-radius:20px;background:#0B0A14;margin:10px auto 0}
+  .ph{padding:16px 20px}
+  .ph .kicker{color:rgba(255,231,194,.6);font-size:9.5px}
+  .mhero{margin:10px 14px;border-radius:24px;padding:20px;background:url(assets/jharokha-dusk.svg) center 75%/cover;position:relative;overflow:hidden;height:210px}
+  .mhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(21,22,56,.65),rgba(21,22,56,.1))}
+  .mhero > *{position:relative;z-index:1}
+  .mhero .amt{font-size:46px;margin:8px 0 4px}
+  .bar{height:6px;border-radius:6px;background:rgba(255,255,255,.18);margin-top:14px;overflow:hidden}
+  .bar i{display:block;height:100%;width:58%;background:linear-gradient(90deg,#FFE2A3,var(--saffron))}
+  .mcards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 14px}
+  .mc{padding:14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,231,194,.1)}
+  .mc p{font-size:11px;color:rgba(255,231,194,.6)}
+  .mc b{display:block;font-family:var(--mono);font-weight:400;font-size:18px;margin-top:6px}
+  .mtx{margin:6px 14px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);display:flex;justify-content:space-between;align-items:center}
+  .mtx b{font-weight:500;font-size:13px}
+  .mtx small{display:block;font-size:11px;color:rgba(255,231,194,.55)}
+  .tabbar{position:absolute;left:14px;right:14px;bottom:14px;height:62px;border-radius:22px;background:rgba(30,26,50,.85);backdrop-filter:blur(12px);border:1px solid rgba(255,231,194,.12);display:flex;justify-content:space-around;align-items:center;font-size:10px;color:rgba(255,231,194,.55)}
+  .tabbar .on{color:#FFC98A}
+  .tabbar .fab{width:52px;height:52px;margin-top:-30px;border-radius:50%;background:linear-gradient(135deg,var(--vermilion),var(--rose));display:grid;place-items:center;color:#fff;font-size:20px;box-shadow:0 10px 24px -6px rgba(217,80,47,.8)}
+  .voice{display:flex;flex-direction:column;align-items:center;padding:30px 22px 0;text-align:center}
+  .orb{width:150px;height:150px;border-radius:50%;margin:26px 0 22px;display:grid;place-items:center;background:radial-gradient(circle,rgba(242,165,65,.35),rgba(200,90,118,.08) 60%,transparent 70%);position:relative}
+  .orb::before,.orb::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,201,138,.3)}
+  .orb::before{inset:8px}.orb::after{inset:-14px;border-color:rgba(255,201,138,.15)}
+  .orb span{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,var(--vermilion),var(--rose));display:grid;place-items:center;font-size:28px;box-shadow:0 0 40px rgba(242,120,80,.6)}
+  .wave{display:flex;gap:4px;align-items:center;height:30px}
+  .wave i{width:4px;border-radius:3px;background:#FFC98A}
+  .said{font-family:"Noto Sans Devanagari",var(--sans);font-size:19px;line-height:1.5;margin-top:18px}
+  .tr{font-size:12.5px;color:rgba(255,231,194,.6);margin-top:6px}
+  .parsed{margin:22px 16px 0;padding:16px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,231,194,.16);text-align:left;width:calc(100% - 32px)}
+  .parsed .r{display:flex;justify-content:space-between;padding:6px 0;font-size:12.5px;color:rgba(255,231,194,.7)}
+  .parsed .r b{font-family:var(--mono);font-weight:400;color:#fff}
+  .ok{margin:16px;height:46px;border-radius:16px;background:#FFF4E2;color:#1E1B17;display:grid;place-items:center;font-weight:500;font-size:14px;width:calc(100% - 32px)}
+  .label{position:absolute;right:16px;bottom:12px;font-family:var(--mono);font-size:11px;color:rgba(30,27,23,.35);z-index:2}
+  .mob .label{color:rgba(255,244,226,.45)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v9H4z"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h6"/></symbol>
+  <symbol id="i-jar" viewBox="0 0 24 24"><path d="M8 3h8v3l2 3v11H6V9l2-3z"/><path d="M6 12h12"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 6 0 8v10"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+</svg>
+
+<!-- ============ Screen 1: Desktop overview (light) ============ -->
+<section class="screen desk" id="overview">
+  <aside class="side">
+    <div class="brand"><i>क</i><div><b>Kanjoos-e-Azam</b><small>Your personal munim</small></div></div>
+    <div class="grp kicker">Ledger</div>
+    <div class="nav on"><svg><use href="#i-home"/></svg>Overview</div>
+    <div class="nav"><svg><use href="#i-list"/></svg>Transactions</div>
+    <div class="grp kicker">My money</div>
+    <div class="nav"><svg><use href="#i-jar"/></svg>Goals &amp; Cool-Off</div>
+    <div class="nav"><svg><use href="#i-users"/></svg>Splits &amp; Friends</div>
+    <div class="nav"><svg><use href="#i-file"/></svg>Statements &amp; Vault</div>
+    <div class="nav"><svg><use href="#i-card"/></svg>Subscriptions</div>
+    <div class="grp kicker">Everyday savings</div>
+    <div class="nav"><svg><use href="#i-food"/></svg>Dining &amp; Recipes</div>
+    <div class="nav"><svg><use href="#i-route"/></svg>Commute &amp; Transit</div>
+    <div class="nav"><svg><use href="#i-chat"/></svg>Ask Munim-ji</div>
+    <div class="sp"></div>
+    <div class="streak">Kanjoos streak<b>12 days under budget</b></div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div><div class="kicker" style="margin-bottom:10px">Tuesday · 30 December</div><h1>Shubh sandhya, <em>Aarav.</em></h1></div>
+      <div class="sp"></div>
+      <span class="pill">📍 Bengaluru</span><span class="pill">हिन्दी</span>
+      <a class="mic"><span>●</span>Log by voice</a>
+    </div>
+
+    <section class="mast">
+      <div class="dialwrap">
+        <div class="dial">
+          <svg viewBox="0 0 220 130" width="220" height="130">
+            <defs><linearGradient id="dg" x1="0" x2="1"><stop offset="0" stop-color="#FFE2A3"/><stop offset="1" stop-color="#F2A541"/></linearGradient></defs>
+            <path d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="rgba(255,244,226,.18)" stroke-width="12" stroke-linecap="round"/>
+            <path d="M20 115 A90 90 0 0 1 200 115" fill="none" stroke="url(#dg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="164 283"/>
+          </svg>
+          <div class="pct">58% of today used</div>
+        </div>
+        <div>
+          <div class="kicker">Safe to spend today · 2 days left</div>
+          <div class="amt">₹640<small>/ ₹1,520</small></div>
+          <div class="sub"><span>Spent today <b>₹880</b></span><span>Tomorrow <b>₹1,410</b></span></div>
+        </div>
+      </div>
+      <div class="tele">
+        <div><p>Convenience tax · month</p><b>₹1,284</b></div>
+        <div><p>Impulse spend · month</p><b>₹3,960</b></div>
+        <div><p>Udhaar owed to you</p><b>₹2,150</b></div>
+        <div><p>City · transit</p><b>Metro + Auto</b></div>
+      </div>
+    </section>
+
+    <div class="row">
+      <div class="sheet">
+        <h3>Was that really necessary? <span>2 ACTIVE</span></h3>
+        <div class="nudge"><i style="background:var(--vermilion)"></i><div><b>3 quick-commerce orders after 11 pm</b><p>Late-night Blinkit runs cost ₹612 this week, ₹180 of it in delivery and handling fees.</p></div><span class="save">save ₹180</span></div>
+        <div class="nudge"><i style="background:var(--jade)"></i><div><b>Metro beats auto on your office route</b><p>Same 42 minutes, ₹96 cheaper each way. That's about ₹4,200 a month.</p></div><span class="save">save ₹4.2k</span></div>
+        <div class="kicker" style="margin-top:20px">Where the month went</div>
+        <div class="tiers"><i style="width:52%;background:var(--jade)"></i><i style="width:24%;background:var(--brass)"></i><i style="width:17%;background:var(--vermilion)"></i><i style="width:7%;background:var(--indigo)"></i></div>
+        <div class="legend"><span style="--c:var(--jade)">Need 52%</span><span style="--c:var(--brass)">Want 24%</span><span style="--c:var(--vermilion)">Impulse 17%</span><span style="--c:var(--indigo)">Fees 7%</span></div>
+      </div>
+      <div class="sheet">
+        <h3>Today's ledger <span>4 ENTRIES</span></h3>
+        <div class="tx"><div class="ic" style="background:var(--jade-soft)">🚇</div><div><b>Namma Metro <span class="tag" style="background:var(--jade-soft);color:var(--jade)">need</span></b><small>UPI · 08:42 · by voice</small></div><div class="a">−₹48</div></div>
+        <div class="tx"><div class="ic" style="background:var(--brass-soft)">☕</div><div><b>Third Wave Coffee <span class="tag" style="background:var(--brass-soft);color:#9A6B22">want</span></b><small>UPI · 11:15</small></div><div class="a">−₹310</div></div>
+        <div class="tx"><div class="ic" style="background:var(--verm-soft)">🛵</div><div><b>Blinkit <span class="tag" style="background:var(--verm-soft);color:var(--vermilion)">impulse</span></b><small>UPI · 13:02 · ₹39 fees</small></div><div class="a">−₹474</div></div>
+        <div class="tx"><div class="ic" style="background:var(--jade-soft)">🤝</div><div><b>Rohan settled lunch split</b><small>Splitwise · 14:30</small></div><div class="a" style="color:var(--jade)">+₹220</div></div>
+      </div>
+    </div>
+  </main>
+  <div class="label">Mockup 1 / 2 — Desktop overview (light)</div>
+</section>
+
+<!-- ============ Screen 2: Mobile (dark) ============ -->
+<section class="screen mob" id="mobile">
+  <div class="pitch">
+    <div class="kicker">Mobile · PWA · dark mode</div>
+    <h2>Say it in your language. <em>Munim-ji writes it down.</em></h2>
+    <p>Speak an expense in any of 22 Indian languages. Sarvam turns it into a tagged ledger entry, and the safe-to-spend dial updates right away.</p>
+    <div class="langs"><span>हिन्दी</span><span>தமிழ்</span><span>বাংলা</span><span>తెలుగు</span><span>ಕನ್ನಡ</span><span>മലയാളം</span><span>+16</span></div>
+  </div>
+
+  <div class="phone p1"><div class="scr">
+    <div class="notch"></div>
+    <div class="ph"><div class="kicker">Overview</div><div style="font-family:var(--serif);font-weight:300;font-size:26px;margin-top:4px">Shubh sandhya</div></div>
+    <div class="mhero"><div class="kicker" style="color:rgba(255,231,194,.8);font-size:9.5px">Safe to spend today</div><div class="amt">₹640</div><div style="font-size:12px;color:rgba(255,244,226,.75)">of ₹1,520 · 2 days left</div><div class="bar"><i></i></div></div>
+    <div class="mcards"><div class="mc"><p>Impulse · month</p><b>₹3,960</b></div><div class="mc"><p>Udhaar owed</p><b>₹2,150</b></div></div>
+    <div class="mtx"><div><b>Namma Metro</b><small>need · 08:42</small></div><span class="num">−₹48</span></div>
+    <div class="mtx"><div><b>Blinkit</b><small>impulse · 13:02</small></div><span class="num">−₹474</span></div>
+    <div class="tabbar"><span class="on">Home</span><span>Ledger</span><span class="fab">●</span><span>Goals</span><span>Splits</span></div>
+  </div></div>
+
+  <div class="phone p2"><div class="scr">
+    <div class="notch"></div>
+    <div class="voice">
+      <div class="kicker" style="color:rgba(255,231,194,.6)">Listening · Hindi</div>
+      <div class="orb"><span>🎙</span></div>
+      <div class="wave"><i style="height:8px"></i><i style="height:18px"></i><i style="height:26px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:16px"></i><i style="height:24px"></i><i style="height:10px"></i><i style="height:20px"></i><i style="height:12px"></i></div>
+      <div class="said">“आज ऑफिस के लिए ऑटो में ₹120 दिए”</div>
+      <div class="tr">“Paid ₹120 for an auto to the office today”</div>
+      <div class="parsed">
+        <div class="r"><span>Amount</span><b>₹120</b></div>
+        <div class="r"><span>Category</span><b>Commute · need</b></div>
+        <div class="r"><span>Tip</span><b style="color:#FFC98A">Metro: ₹48</b></div>
+      </div>
+      <div class="ok">Add to ledger</div>
+    </div>
+  </div></div>
+  <div class="label">Mockup 2 / 2 — Mobile (dark)</div>
+</section>
+</body>
+</html>

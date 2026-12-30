@@ -1,5 +1,115 @@
 import type { Metadata, Viewport } from "next";
+import {
+  Fraunces,
+  JetBrains_Mono,
+  Noto_Sans_Bengali,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Gujarati,
+  Noto_Sans_Kannada,
+  Noto_Sans_Malayalam,
+  Noto_Sans_Tamil,
+  Noto_Sans_Telugu,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
+
+/*
+ * Self-hosted fonts via next/font (downloaded at build time, served from /_next/static),
+ * so the Capacitor/offline build renders the real typefaces. Weights stop at 500.
+ * Only Latin + Devanagari are preloaded; the other Indic families are declared with
+ * unicode-range, so the browser fetches them only when that script is on screen.
+ */
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: ["300", "400"],
+  style: ["normal", "italic"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const jbMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-jbmono",
+  display: "swap",
+});
+
+const notoDeva = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "500"],
+  variable: "--font-deva",
+  display: "swap",
+});
+
+const notoTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  weight: ["400", "500"],
+  variable: "--font-tamil",
+  display: "swap",
+  preload: false,
+});
+
+const notoTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu"],
+  weight: ["400", "500"],
+  variable: "--font-telugu",
+  display: "swap",
+  preload: false,
+});
+
+const notoBengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  weight: ["400", "500"],
+  variable: "--font-bengali",
+  display: "swap",
+  preload: false,
+});
+
+const notoKannada = Noto_Sans_Kannada({
+  subsets: ["kannada"],
+  weight: ["400", "500"],
+  variable: "--font-kannada",
+  display: "swap",
+  preload: false,
+});
+
+const notoMalayalam = Noto_Sans_Malayalam({
+  subsets: ["malayalam"],
+  weight: ["400", "500"],
+  variable: "--font-malayalam",
+  display: "swap",
+  preload: false,
+});
+
+const notoGujarati = Noto_Sans_Gujarati({
+  subsets: ["gujarati"],
+  weight: ["400", "500"],
+  variable: "--font-gujarati",
+  display: "swap",
+  preload: false,
+});
+
+const FONT_VARIABLES = [
+  fraunces,
+  jakarta,
+  jbMono,
+  notoDeva,
+  notoTamil,
+  notoTelugu,
+  notoBengali,
+  notoKannada,
+  notoMalayalam,
+  notoGujarati,
+]
+  .map((f) => f.variable)
+  .join(" ");
 
 export const metadata: Metadata = {
   title: "Kanjoos-e-Azam — Modern Indian Personal Ledger",
@@ -14,7 +124,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#10201B",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F0E4" },
+    { media: "(prefers-color-scheme: dark)", color: "#100E1C" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -34,19 +147,11 @@ const THEME_INIT_SCRIPT = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={FONT_VARIABLES} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
       </head>
-      <body className="min-h-screen antialiased selection:bg-[#C84323]/20">
-        {children}
-      </body>
+      <body className="min-h-screen antialiased">{children}</body>
     </html>
   );
 }

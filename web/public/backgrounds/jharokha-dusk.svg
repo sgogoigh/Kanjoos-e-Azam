@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- Kanjoos-e-Azam "Jharokha Dusk": golden-hour sky seen through a jaali lattice. Custom, original. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#151638"/>
+      <stop offset="0.38" stop-color="#3B2A5E"/>
+      <stop offset="0.66" stop-color="#B4506E"/>
+      <stop offset="0.86" stop-color="#E9864C"/>
+      <stop offset="1" stop-color="#F4B65A"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.72" cy="0.86" r="0.32">
+      <stop offset="0" stop-color="#FFE2A3" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#F6B05A" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F6B05A" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Eight-point star jaali tile -->
+    <pattern id="jaali" width="72" height="72" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#FFE7C2" stroke-width="1.1" stroke-opacity="0.16">
+        <path d="M36 6 L44 28 L66 36 L44 44 L36 66 L28 44 L6 36 L28 28 Z"/>
+        <rect x="22" y="22" width="28" height="28" transform="rotate(45 36 36)"/>
+        <circle cx="36" cy="36" r="5"/>
+        <path d="M0 0 L12 12 M72 0 L60 12 M0 72 L12 60 M72 72 L60 60"/>
+      </g>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="0.7" stop-color="#fff" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fadeMask"><rect width="1920" height="1080" fill="url(#fade)"/></mask>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 0.9  0 0 0 0 0.8  0 0 0 0.06 0"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#sun)"/>
+  <rect width="1920" height="1080" fill="url(#jaali)" mask="url(#fadeMask)"/>
+  <!-- Generic arches-and-domes skyline (no specific landmark) -->
+  <g fill="#1A1430" fill-opacity="0.82">
+    <path d="M0 1080 V930 H90 V880 Q130 830 170 880 V930 H260 V900 H300 Q300 840 340 820 Q380 840 380 900 H420 V950 H520 V860 Q520 800 580 770 Q640 800 640 860 V950 H760 V910 H820 V870 Q850 840 880 870 V910 H960 V960 H1080 V900 Q1080 850 1130 830 Q1180 850 1180 900 V960 H1300 V880 H1330 V820 Q1360 780 1390 820 V880 H1420 V940 H1560 V890 Q1600 840 1640 890 V940 H1740 V900 Q1770 860 1800 900 V950 H1920 V1080 Z"/>
+  </g>
+  <g fill="#120E24">
+    <path d="M0 1080 V1000 H200 Q260 960 320 1000 H700 Q760 970 820 1000 H1220 Q1280 965 1340 1000 H1920 V1080 Z"/>
+  </g>
+  <rect width="1920" height="1080" filter="url(#grain)"/>
+</svg>

@@ -135,32 +135,29 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
     }
     | undefined;
 
+  const transitWins = result?.verdict === "transit_wins";
+  const saved = Number(result?.money_saved_inr || 0);
+
   return (
-    <div className="space-y-6">
-      <div className="ledger-rule-top py-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="ledger-kicker">EVERYDAY SAVINGS · 4-METRO DIJKSTRA &amp; PUBLIC TRANSIT</p>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1">{t("transit_title")}</h2>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="ledger-kicker">Everyday savings · metro graph &amp; public transit</p>
+          <h2 className="font-editorial font-light text-[30px] sm:text-[36px] leading-tight tracking-[-0.02em] mt-1.5">{t("transit_title")}</h2>
         </div>
-        <button
-          onClick={detectCurrentCity}
-          disabled={detecting}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-jade-soft)] border border-[var(--accent-jade)]/30 text-[var(--accent-jade)] px-3 py-2 text-xs font-bold cursor-pointer"
-        >
-          <MapPin className="w-3.5 h-3.5" /> {detecting ? "..." : t("transit_detect_gps")}
+        <button onClick={detectCurrentCity} disabled={detecting} className="btn btn-ghost">
+          <MapPin className="w-4 h-4 text-verm-ink" /> {detecting ? "Detecting…" : t("transit_detect_gps")}
         </button>
-      </div>
+      </header>
 
-      {/* Dynamic City + User Transit Preference Header */}
-      <div className="ledger-sheet p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Train className="w-4 h-4 text-[var(--accent-jade)]" />
-            <h3 className="font-editorial text-lg font-semibold">Route &amp; Trade-Off Calculator</h3>
-          </div>
+      {/* City, preference and route inputs */}
+      <section className="ledger-sheet px-[22px] py-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Train className="w-[18px] h-[18px] text-jade-ink" strokeWidth={1.6} />
+          <h3 className="font-editorial text-xl">Route &amp; trade-off calculator</h3>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="City">
           {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad", "Pune", "Jaipur"].map((c) => (
             <button
               key={c}
@@ -173,8 +170,9 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
                   setAutoFare(String(first.autoFare));
                 }
               }}
-              className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${city === c ? "bg-[#122620] text-white border-[#122620]" : "bg-[#FAF7F2] border-[#EAE2D6] text-[#6B655E]"
-                }`}
+              data-active={city === c}
+              aria-pressed={city === c}
+              className="chip"
             >
               {c}
               {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad"].includes(c) ? " 🚇" : " 🚌"}
@@ -182,10 +180,9 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
           ))}
         </div>
 
-        {/* User Public Transit Preference Toggle */}
-        <div className="rounded-2xl bg-[#FAF7F2] border border-[#EAE2D6] p-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#122620]">{t("transit_pref_label")}:</span>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="ledger-well p-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[13px] text-ink-2">{t("transit_pref_label")}</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("transit_pref_label")}>
             {(
               [
                 ["smart_tradeoff", "Smart Trade-Off"],
@@ -197,8 +194,8 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
               <button
                 key={id}
                 onClick={() => updateTransitPref(id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${user.transit_preference === id ? "bg-[#0F766E] text-white" : "bg-white border border-[#EAE2D6] text-[#6B655E]"
-                  }`}
+                aria-pressed={user.transit_preference === id}
+                className={`chip ${user.transit_preference === id ? "bg-jade-soft text-jade-ink border-jade/40" : ""}`}
               >
                 {label}
               </button>
@@ -206,37 +203,24 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
           </div>
         </div>
 
-        {/* Route Inputs */}
-        <div className="grid sm:grid-cols-4 gap-2.5">
-          <input
-            value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
-            placeholder="Origin (e.g. Indiranagar)"
-            className="rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-medium"
-          />
-          <input
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="Destination (e.g. Majestic)"
-            className="rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-medium"
-          />
-          <input
-            type="number"
-            value={autoFare}
-            onChange={(e) => setAutoFare(e.target.value)}
-            placeholder="Auto/Cab ₹ (optional)"
-            className="rounded-2xl border border-[#EAE2D6] bg-[#FAF7F2] px-3.5 py-2.5 text-sm font-bold tabular-nums"
-          />
-          <button
-            onClick={() => runAnalysis(false)}
-            disabled={loading}
-            className="rounded-2xl bg-[#122620] hover:bg-[#1b3a31] text-white px-4 py-2.5 text-sm font-extrabold cursor-pointer"
-          >
-            {loading ? "Analyzing..." : "Compare Trade-Off"}
+        <div className="grid sm:grid-cols-[1fr_1fr_160px_auto] gap-2.5">
+          <label className="block">
+            <span className="ledger-kicker">From</span>
+            <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="Origin (e.g. Indiranagar)" className="mt-1 w-full ledger-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block">
+            <span className="ledger-kicker">To</span>
+            <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Destination (e.g. Majestic)" className="mt-1 w-full ledger-input px-3.5 py-2.5 text-sm" />
+          </label>
+          <label className="block">
+            <span className="ledger-kicker">Auto / cab ₹</span>
+            <input type="number" value={autoFare} onChange={(e) => setAutoFare(e.target.value)} placeholder="optional" className="mt-1 w-full ledger-input px-3.5 py-2.5 text-sm font-mono-num" />
+          </label>
+          <button onClick={() => runAnalysis(false)} disabled={loading} className="btn btn-ink self-end h-[46px] rounded-xl px-5">
+            {loading ? "Analyzing…" : t("transit_compare")}
           </button>
         </div>
 
-        {/* Preset Routes */}
         {CITY_PRESETS[city] && (
           <div className="flex flex-wrap gap-1.5">
             {CITY_PRESETS[city].map((p) => (
@@ -247,138 +231,153 @@ export default function TransitAnalyzerPanel({ user, onUserUpdated, onClaimed }:
                   setDestination(p.dest);
                   setAutoFare(String(p.autoFare));
                 }}
-                className="text-[11px] px-2.5 py-1 rounded-full bg-[#FAF7F2] hover:bg-emerald-50 border border-[#EAE2D6] font-semibold cursor-pointer"
+                className="chip text-xs"
               >
-                {p.origin} → {p.dest} (Auto ~₹{p.autoFare})
+                {p.origin} → {p.dest} <span className="font-mono-num text-ink-3">~₹{p.autoFare}</span>
               </button>
             ))}
           </div>
         )}
 
-        {statusMsg && <p className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">{statusMsg}</p>}
-      </div>
+        {statusMsg && (
+          <p role="status" className="notice notice-ok">
+            {statusMsg}
+          </p>
+        )}
+      </section>
 
-      {/* Trade-Off Comparison Cards */}
+      {loading && !result && (
+        <div className="grid md:grid-cols-2 gap-4" aria-busy="true">
+          <div className="skeleton h-44 rounded-[18px]" />
+          <div className="skeleton h-44 rounded-[18px]" />
+        </div>
+      )}
+
+      {/* Verdict + side-by-side comparison */}
       {result && autoOpt && transitOpt && (
         <div className="space-y-4">
-          <div
-            className={`rounded-3xl p-5 border ${result.verdict === "transit_wins"
-              ? "bg-[#122620] text-white border-[#122620]"
-              : "bg-amber-50 text-[#1C1917] border-amber-200"
-              }`}
-          >
+          <section className={transitWins ? "dusk-hero px-6 py-5" : "ledger-sheet border-l-4 border-l-brass px-6 py-5"}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
-                {result.verdict === "transit_wins" ? "🚇 Smart Savings Verdict" : "🛺 Honest Trade-Off Verdict"} · {String(result.city)}
+              <span className={transitWins ? "hero-kicker" : "ledger-kicker"}>
+                {transitWins ? "🚇 Smart savings verdict" : "🛺 Honest trade-off verdict"} · {String(result.city)}
               </span>
-              <button
-                onClick={() => runAnalysis(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${result.verdict === "transit_wins" ? "bg-white/15 hover:bg-white/25 text-white" : "bg-[#122620] text-white"
-                  }`}
-              >
-                <Volume2 className="w-3.5 h-3.5" /> Hear Voice Verdict
+              <button onClick={() => runAnalysis(true)} className={`btn h-9 ${transitWins ? "glass-soft text-hero-ink" : "btn-ghost"}`}>
+                <Volume2 className="w-4 h-4" /> Hear voice verdict
               </button>
             </div>
-            <p className="text-lg font-extrabold mt-2">{String(result.headline)}</p>
+            <p className="font-editorial font-light text-[26px] leading-snug mt-2">{String(result.headline)}</p>
             {Boolean(result.localized_advice) && (
-              <p className="text-xs opacity-85 mt-1 italic">&ldquo;{String(result.localized_advice)}&rdquo;</p>
+              <p className={`indic-display text-sm italic mt-1 ${transitWins ? "text-hero-ink-2" : "text-ink-2"}`} lang={user.preferred_language}>
+                &ldquo;{String(result.localized_advice)}&rdquo;
+              </p>
             )}
-            <div className="flex flex-wrap items-center gap-3 mt-3 text-xs font-bold">
-              <span>Money Saved: {formatINR(Number(result.money_saved_inr || 0))}</span>
-              <span>·</span>
-              <span>
-                Time Delta:{" "}
-                {Number(result.extra_mins) <= 0
-                  ? `${Math.abs(Number(result.extra_mins))} mins FASTER`
-                  : `+${Number(result.extra_mins)} extra mins`}
-              </span>
-              <span>·</span>
-              <span>20 Trips/Mo Savings: {formatINR(Number(result.monthly_commute_savings_20_trips || 0))}</span>
-            </div>
-          </div>
+            <dl className={`grid grid-cols-3 gap-3 mt-4 max-w-xl ${transitWins ? "text-hero-ink-2" : "text-ink-2"}`}>
+              <div>
+                <dt className="text-xs">Money saved</dt>
+                <dd className={`font-mono-num text-lg ${transitWins ? "text-hero-ink" : "text-ink"}`}>{formatINR(saved)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs">Time delta</dt>
+                <dd className={`font-mono-num text-lg ${transitWins ? "text-hero-ink" : "text-ink"}`}>
+                  {Number(result.extra_mins) <= 0 ? `−${Math.abs(Number(result.extra_mins))} min` : `+${Number(result.extra_mins)} min`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs">20 trips / month</dt>
+                <dd className={`font-mono-num text-lg ${transitWins ? "text-hero-ink" : "text-ink"}`}>
+                  {formatINR(Number(result.monthly_commute_savings_20_trips || 0))}
+                </dd>
+              </div>
+            </dl>
+          </section>
 
           <div className="grid md:grid-cols-2 gap-4">
-            {/* Auto / Cab Card */}
-            <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-2">
-              <div className="flex items-center gap-2 text-[#6B655E]">
-                <Car className="w-5 h-5" />
-                <span className="text-xs font-extrabold uppercase">Auto / Cab Option</span>
+            {/* Auto / cab */}
+            <article className="ledger-sheet px-[22px] py-5 space-y-2">
+              <div className="flex items-center gap-2 text-ink-3">
+                <Car className="w-5 h-5" strokeWidth={1.6} />
+                <span className="ledger-kicker">Auto / cab</span>
               </div>
-              <p className="text-2xl font-extrabold tabular-nums">{formatINR(autoOpt.fare_inr)}</p>
-              <p className="text-sm font-semibold text-[#6B655E]">
-                ~{autoOpt.duration_mins} mins · {String(result.road_distance_km)} km door-to-door
+              <p className="font-mono-num text-[32px] leading-tight">{formatINR(autoOpt.fare_inr)}</p>
+              <p className="text-[13px] text-ink-2">
+                <span className="font-mono-num">~{autoOpt.duration_mins} min</span> · <span className="font-mono-num">{String(result.road_distance_km)} km</span> door-to-door
               </p>
-            </div>
+            </article>
 
-            {/* Metro / Public Transit Card */}
-            <div className="rounded-3xl bg-white border-2 border-[#0F766E] p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#0F766E]">
-                  <Train className="w-5 h-5" />
-                  <span className="text-xs font-extrabold uppercase">{transitOpt.mode}</span>
-                </div>
-                <span className="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                  {String(result.transit_type) === "metro" ? "Metro Rail" : "Public Bus"}
+            {/* Metro / public transit with "cheaper" ribbon */}
+            <article className="ledger-sheet relative overflow-hidden px-[22px] py-5 space-y-3 border-jade/50 shadow-[0_0_0_1px_var(--jade)_inset]">
+              {transitOpt.fare_inr < autoOpt.fare_inr && (
+                <span className="absolute top-3.5 -right-9 rotate-45 w-36 text-center bg-jade-ink text-on-accent font-mono-num text-xs py-1 tracking-[0.08em]">
+                  CHEAPER
                 </span>
+              )}
+              <div className="flex items-center gap-2 text-jade-ink pr-10">
+                <Train className="w-5 h-5" strokeWidth={1.6} />
+                <span className="ledger-kicker text-jade-ink">{transitOpt.mode}</span>
+                <span className="tag tag-need">{String(result.transit_type) === "metro" ? "Metro rail" : "Public bus"}</span>
               </div>
-              <p className="text-2xl font-extrabold tabular-nums text-[#0F766E]">{formatINR(transitOpt.fare_inr)}</p>
-              <p className="text-sm font-semibold text-[#6B655E]">~{transitOpt.duration_mins} mins door-to-door</p>
+              <p className="font-mono-num text-[32px] leading-tight text-jade-ink">{formatINR(transitOpt.fare_inr)}</p>
+              <p className="text-[13px] text-ink-2">
+                <span className="font-mono-num">~{transitOpt.duration_mins} min</span> door-to-door
+                {transitOpt.fare_inr < autoOpt.fare_inr && (
+                  <span className="save-chip ml-2">save {formatINR(autoOpt.fare_inr - transitOpt.fare_inr)}</span>
+                )}
+              </p>
 
               {transitOpt.lines_used && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   {transitOpt.lines_used.map((ln, idx) => (
                     <span key={ln} className="inline-flex items-center gap-1">
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#122620] text-white">{ln}</span>
-                      {idx < transitOpt.lines_used!.length - 1 && <ArrowRight className="w-3 h-3 text-[#6B655E]" />}
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-ink text-parch">{ln}</span>
+                      {idx < transitOpt.lines_used!.length - 1 && <ArrowRight className="w-3 h-3 text-ink-3" />}
                     </span>
                   ))}
                 </div>
               )}
 
               {transitOpt.boarding_station && (
-                <p className="text-xs text-[#6B655E]">
-                  Board <strong>{transitOpt.boarding_station}</strong> → Alight <strong>{transitOpt.alighting_station}</strong> (
-                  {transitOpt.stops_count} stops)
+                <p className="text-[13px] text-ink-2">
+                  Board <b className="text-ink">{transitOpt.boarding_station}</b> → alight <b className="text-ink">{transitOpt.alighting_station}</b>{" "}
+                  <span className="font-mono-num">({transitOpt.stops_count} stops)</span>
                   {transitOpt.interchanges && transitOpt.interchanges.length > 0 && (
-                    <> · Change at <strong>{transitOpt.interchanges[0].station}</strong></>
+                    <>
+                      {" "}
+                      · change at <b className="text-ink">{transitOpt.interchanges[0].station}</b>
+                    </>
                   )}
                 </p>
               )}
-              {transitOpt.note && <p className="text-xs text-[#6B655E]">{transitOpt.note}</p>}
+              {transitOpt.note && <p className="text-[13px] text-ink-3">{transitOpt.note}</p>}
 
-              {Number(result.money_saved_inr || 0) > 0 && (
-                <button
-                  onClick={claimCommuteSaving}
-                  className="w-full rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white py-2.5 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> I Took {transitOpt.mode} — Claim {formatINR(Number(result.money_saved_inr))}!
+              {saved > 0 && (
+                <button onClick={claimCommuteSaving} className="btn btn-jade w-full h-11 rounded-xl">
+                  <Sparkles className="w-4 h-4" /> I took {transitOpt.mode}: claim <span className="font-mono-num">{formatINR(saved)}</span>
                 </button>
               )}
-            </div>
+            </article>
           </div>
         </div>
       )}
 
-      {/* Repeat Commute Leaks */}
+      {/* Repeat commute leaks */}
       {leaks.length > 0 && (
-        <div className="rounded-3xl bg-white border border-[#EAE2D6] p-5 space-y-2.5">
-          <h4 className="text-sm font-extrabold">Repeat Expensive Auto Routes Detected</h4>
-          <div className="space-y-2">
+        <section className="ledger-sheet px-[22px] py-5">
+          <h3 className="font-editorial text-xl">Repeat expensive auto routes</h3>
+          <ul className="mt-2">
             {leaks.map((lk, i) => (
-              <div key={i} className="rounded-2xl bg-[#FAF7F2] px-4 py-3 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-bold">
-                    {String(lk.origin)} → {String(lk.destination)} ({String(lk.trips_logged)}x logged)
+              <li key={i} className="py-3 flex items-center justify-between gap-3 border-b border-dashed border-line last:border-b-0">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    {String(lk.origin)} → {String(lk.destination)}{" "}
+                    <span className="font-mono-num text-xs text-ink-3">{String(lk.trips_logged)}× logged</span>
                   </p>
-                  <p className="text-[#6B655E]">Switch 3x/week to {String(lk.recommended_mode)}</p>
+                  <p className="text-[13px] text-ink-3">Switch 3× a week to {String(lk.recommended_mode)}</p>
                 </div>
-                <span className="font-extrabold text-[#0F766E] tabular-nums">
-                  Save {formatINR(Number(lk.projected_monthly_savings_3x_week))}/mo
-                </span>
-              </div>
+                <span className="save-chip">save {formatINR(Number(lk.projected_monthly_savings_3x_week))}/mo</span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

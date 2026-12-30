@@ -2,6 +2,15 @@
 
 This document defines the visual language, interaction architecture, multilingual typography, and intuitive user flows for **Kanjoos-e-Azam** across **Mobile App / PWA** and **Desktop Web**.
 
+> **Superseded visuals (2026-12-30).** The colour, type and surface tokens below describe the original "Editorial Neo-Ledger" look. The current UI is the **Jharokha Dusk** revamp: see [`DESIGN_REVAMP_PLAN.md`](DESIGN_REVAMP_PLAN.md) §3 for tokens and §8 for implementation notes, and `web/src/app/globals.css` as the source of truth. In short:
+> - **Palette:** night `#151638`, violet `#3B2A5E`, rose `#C85A76`, saffron `#F2A541`, brass `#D9A55B`, jade `#1F9E7A`, vermilion `#D9502F` and indigo `#4B47A8`, on parchment `#F7F0E4` (light) or `#100E1C` (dark).
+> - **Text:** ink `#1E1B17`, with ink-3 `#6E665A`.
+> - **Type:** Fraunces 300/400 for display, Plus Jakarta Sans 400/500 for UI, JetBrains Mono for amounts and 11 px kickers, and Noto Indic at a line-height of 1.55 or more. Nothing is heavier than 500.
+> - **Surfaces:** dusk-sky mastheads with a night scrim, glass telemetry, and a floating glass tab bar with a centre voice button.
+> - **Mobile (Expo):** tokens are mirrored in `mobile/src/theme/tokens.ts`.
+>
+> The user flows and interaction architecture in this document still apply.
+
 ---
 
 ## 1. Design Philosophy: "Modern Bahi-Khata × Editorial Neo-Ledger"

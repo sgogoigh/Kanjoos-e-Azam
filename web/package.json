@@ -8,6 +8,7 @@
     "start": "next start --port 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/",
     "cap:sync": "npx cap sync"
   },
   "dependencies": {
