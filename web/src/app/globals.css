@@ -1584,6 +1584,11 @@ p {
   }
 
   .toast {
+    position: fixed;
+    right: var(--space-6);
+    bottom: var(--space-6);
+    z-index: 50;
+    max-width: min(420px, calc(100vw - 2 * var(--space-4)));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1957,6 +1962,11 @@ p {
       padding: var(--space-2) var(--space-4);
     }
 
+    .toast {
+      right: var(--space-4);
+      bottom: 96px;
+    }
+
     .capture {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -2028,5 +2038,18 @@ p {
 
   .sheet {
     border-color: var(--rule-strong);
+  }
+}
+
+@layer components {
+  .show-narrow,
+  .ledger .show-narrow {
+    display: none;
+  }
+
+  @media (max-width: 768px) {
+    .ledger .show-narrow {
+      display: block;
+    }
   }
 }
