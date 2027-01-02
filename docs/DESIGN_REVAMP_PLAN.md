@@ -1,3 +1,5 @@
+> Superseded by [ANTI_SLOP_REDESIGN_PLAN.md](ANTI_SLOP_REDESIGN_PLAN.md) (2027-01-02).
+
 # Kanjoos-e-Azam: frontend design revamp plan ("Jharokha Dusk")
 
 Status: implemented (uncommitted) · 2026-12-30 · Scope: `web/` (Next.js and Capacitor), with a shared palette carried to `mobile/` (Expo). No backend changes.

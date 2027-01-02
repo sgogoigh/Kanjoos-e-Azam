@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanjoos-e-Azam, anti-slop redesign mockup</title>
+<meta name="description" content="Static mockup of the Kanjoos-e-Azam ledger: hold to speak an expense, see it land as a ruled row, and read where the month went.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500&family=Noto+Sans:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · checked: 2027-01-02 · genre: modern-minimal (inferred) · world: kirana bahi-khata, blue ballpoint on ruled paper · nav: top bar, wordmark plus four ledger tabs, underline marks the open tab · footer: none, app chrome · built: anti-slop mockup for Kanjoos-e-Azam */
+/* Hallmark · dismissed 3 · the 3px double rule is the bahi-khata money column divider, drawn on every row, header and total of a table, not an accent stripe on a card */
+
+:root {
+  --paper: #F3F5F8;
+  --sheet: #FBFCFD;
+  --raised: #E8EBF0;
+  --deep: #EBEEF2;
+  --ink-1: #121722;
+  --ink-2: #444E60;
+  --ink-3: #5C6576;
+  --edge: #7A8393;
+  --rule: rgba(18, 23, 34, 0.10);
+  --rule-strong: rgba(18, 23, 34, 0.22);
+  --accent: #0A47A8;
+  --accent-hover: #083B8C;
+  --accent-ink: #F7F9FC;
+  --accent-wash: #E3EBF7;
+  --spent: #A3342B;
+  --saved: #1C6E47;
+  --need: #444E60;
+  --want: #858E9D;
+  --focus: #0A47A8;
+
+  --font-display: "Bricolage Grotesque", "Noto Sans", system-ui, sans-serif;
+  --font-body: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --text-meta: 12px;
+  --text-caption: 13px;
+  --text-body: 15px;
+  --text-sub: 18px;
+  --text-h2: 22px;
+  --text-title: 28px;
+  --text-figure: 40px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+}
+
+[data-theme="dark"] {
+  --paper: #101318;
+  --sheet: #161A21;
+  --raised: #1F242D;
+  --deep: #0B0D11;
+  --ink-1: #ECEEF2;
+  --ink-2: #A3AAB6;
+  --ink-3: #858D9B;
+  --edge: #6B7382;
+  --rule: rgba(236, 238, 242, 0.09);
+  --rule-strong: rgba(236, 238, 242, 0.20);
+  --accent: #6E9CFF;
+  --accent-hover: #8AB0FF;
+  --accent-ink: #0A1224;
+  --accent-wash: #17233A;
+  --spent: #EC8D84;
+  --saved: #5FAF88;
+  --need: #A3AAB6;
+  --want: #6B7382;
+  --focus: #8AB0FF;
+}
+
+html, body { overflow-x: clip; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink-1);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+:lang(hi) { line-height: 1.7; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; margin: 0; line-height: 1.2; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+button { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.screen { width: 1440px; min-height: 900px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+
+/* top bar */
+.bar {
+  display: flex; align-items: center; gap: var(--space-8);
+  padding: 0 var(--space-10); height: 60px;
+  border-bottom: 1px solid var(--rule); background: var(--sheet);
+}
+.wordmark { font-family: var(--font-display); font-size: var(--text-sub); font-weight: 500; color: var(--ink-1); }
+.wordmark b { font-weight: 500; color: var(--accent); }
+.tabs { display: flex; gap: var(--space-1); height: 100%; }
+.tab {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 0 var(--space-4); height: 100%;
+  border: 0; background: none; cursor: pointer;
+  color: var(--ink-2); font-size: var(--text-caption);
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.tab:hover { color: var(--ink-1); }
+.tab:active { color: var(--accent-hover); }
+.tab[aria-current="page"] { color: var(--ink-1); box-shadow: inset 0 -2px 0 var(--accent); }
+.bar-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); color: var(--ink-2); font-size: var(--text-caption); }
+.quiet {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  border: 1px solid var(--rule); background: transparent; cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+.quiet:hover { background: var(--raised); }
+.quiet:active { background: var(--deep); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled, [aria-disabled="true"] { color: var(--ink-3); background: var(--raised); cursor: not-allowed; }
+
+/* layout */
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-8); padding: var(--space-8) var(--space-10); max-width: 1440px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+.head h1 { font-size: var(--text-title); }
+.head p { color: var(--ink-3); font-size: var(--text-caption); }
+
+/* capture */
+.capture {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: center;
+  padding: var(--space-4); border: 1px solid var(--rule-strong); border-radius: var(--radius-lg);
+  background: var(--sheet); margin-bottom: var(--space-3);
+}
+.hold {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-5); border-radius: var(--radius-md); border: 0;
+  background: var(--accent); color: var(--accent-ink); font-weight: 500; cursor: pointer;
+  transition: background var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.hold:hover { background: var(--accent-hover); }
+.hold:active { transform: scale(0.98); }
+.field {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
+  border: 1px solid var(--rule); background: var(--paper); color: var(--ink-3); min-height: 44px;
+}
+.field .typed { color: var(--ink-1); }
+.field kbd { margin-left: auto; font-family: var(--font-body); font-size: var(--text-meta); color: var(--ink-3); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0 var(--space-1); }
+.heard {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-4); margin-bottom: var(--space-6);
+  color: var(--ink-2); font-size: var(--text-caption);
+}
+.heard q { color: var(--ink-1); font-size: var(--text-body); quotes: "\201C" "\201D"; }
+.heard .arrow { color: var(--ink-3); }
+
+/* ledger sheet */
+.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-lg); overflow: hidden; }
+.sheet-head { display: flex; align-items: baseline; justify-content: space-between; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--rule-strong); }
+.sheet-head h2 { font-size: var(--text-sub); }
+.sheet-head span { color: var(--ink-3); font-size: var(--text-caption); }
+table.ledger { width: 100%; border-collapse: collapse; }
+.ledger th { text-align: left; font-weight: 400; color: var(--ink-3); font-size: var(--text-meta); padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--rule); }
+.ledger td { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--rule); vertical-align: top; }
+.ledger td.t { color: var(--ink-3); width: 76px; font-size: var(--text-caption); }
+.ledger .what { color: var(--ink-1); }
+.ledger .note { display: block; color: var(--ink-3); font-size: var(--text-caption); }
+.ledger td.b { width: 180px; color: var(--ink-2); font-size: var(--text-caption); }
+.ledger .amt, .ledger th.amt { text-align: right; width: 132px; border-left: 3px double var(--rule-strong); font-weight: 500; }
+.ledger tr.new td { background: var(--accent-wash); }
+.ledger tr.new .amt { color: var(--accent); }
+.ledger tr.new .undo { margin-top: var(--space-1); }
+.ledger tfoot td { border-bottom: 0; color: var(--ink-2); }
+.ledger tfoot .amt { color: var(--ink-1); border-top: 1px solid var(--rule-strong); }
+.linkbtn {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--text-caption); cursor: pointer; white-space: nowrap;
+}
+.linkbtn:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.linkbtn:active { color: var(--ink-1); }
+.linkbtn svg.icon { width: 14px; height: 14px; }
+.split { display: flex; gap: var(--space-3); flex-wrap: wrap; color: var(--ink-3); font-size: var(--text-meta); }
+
+/* rail */
+.rail { display: flex; flex-direction: column; gap: var(--space-6); }
+.today { padding: var(--space-5); border: 1px solid var(--rule); border-radius: var(--radius-lg); background: var(--sheet); }
+.today p.label { color: var(--ink-2); font-size: var(--text-caption); }
+.figure { font-variant-numeric: tabular-nums; font-family: var(--font-body); font-size: var(--text-figure); font-weight: 500; line-height: 1.1; margin: var(--space-1) 0 var(--space-3); }
+.meter { height: 6px; background: var(--raised); border-radius: var(--radius-sm); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 100%; background: var(--ink-2); transform-origin: left; transform: scaleX(0.83); }
+.today .foot { display: flex; justify-content: space-between; margin-top: var(--space-2); color: var(--ink-3); font-size: var(--text-meta); }
+.block h3 { font-size: var(--text-body); margin-bottom: var(--space-3); }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.rows li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); font-size: var(--text-caption); color: var(--ink-2); }
+.rows li span:last-child { color: var(--ink-1); }
+.stack { display: block; width: 100%; height: 10px; margin-bottom: var(--space-3); }
+.seg-need { fill: var(--need); }
+.seg-want { fill: var(--want); }
+.seg-imp { fill: var(--accent); }
+.seg-fee { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--space-2); vertical-align: -1px; }
+.sw-need { background: var(--need); }
+.sw-want { background: var(--want); }
+.sw-imp { background: var(--accent); }
+.sw-fee { background: var(--accent-wash); border: 1px solid var(--accent); }
+.nudge { padding: var(--space-4) var(--space-5); border-left: 2px solid var(--accent); background: var(--sheet); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.nudge p { font-size: var(--text-caption); color: var(--ink-2); margin-bottom: var(--space-3); }
+.nudge p strong { color: var(--ink-1); font-weight: 500; }
+.saved { color: var(--saved); }
+.spent { color: var(--spent); }
+
+/* buckets screen */
+.seg { display: inline-flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--raised); margin-bottom: var(--space-6); }
+.seg a {
+  padding: var(--space-1) var(--space-4); border-radius: var(--radius-sm);
+  color: var(--ink-2); font-size: var(--text-caption); text-decoration: none;
+  transition: background var(--dur) var(--ease);
+}
+.seg a:hover { color: var(--ink-1); }
+.seg a:active { background: var(--deep); }
+.seg a[aria-current="true"] { background: var(--sheet); color: var(--ink-1); box-shadow: 0 0 0 1px var(--rule); }
+.bucket-table .bar-cell { width: 38%; }
+.bucket-table .bar-cell svg { display: block; width: 100%; height: 8px; }
+.track { fill: var(--raised); }
+.pick { display: inline-flex; gap: var(--space-1); }
+.pick span { padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--rule); color: var(--ink-3); font-size: var(--text-meta); }
+.pick span.on { border-color: var(--ink-2); color: var(--ink-1); }
+.pick span.on-imp { border-color: var(--accent); color: var(--accent); }
+.empty {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-4); align-items: center;
+  padding: var(--space-5); border: 1px dashed var(--rule-strong); border-radius: var(--radius-lg);
+}
+.empty svg { width: 96px; height: 72px; fill: none; stroke: var(--edge); stroke-width: 1; }
+.empty p { color: var(--ink-2); font-size: var(--text-caption); margin-bottom: var(--space-2); }
+
+/* mobile frames */
+.phones { display: flex; gap: var(--space-16); justify-content: center; padding: var(--space-12) var(--space-10); }
+.phone-wrap { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
+.phone-wrap > p { color: var(--ink-3); font-size: var(--text-caption); }
+.phone {
+  width: 390px; height: 800px; display: flex; flex-direction: column;
+  background: var(--paper); color: var(--ink-1);
+  border: 1px solid var(--rule-strong); border-radius: 28px; overflow: hidden;
+}
+.phone .status { display: flex; justify-content: space-between; padding: var(--space-3) var(--space-6) var(--space-2); font-size: var(--text-meta); color: var(--ink-2); }
+.phone .top { padding: var(--space-2) var(--space-5) var(--space-4); }
+.phone .top p { color: var(--ink-3); font-size: var(--text-caption); }
+.phone .top .figure { font-size: 34px; margin: 0; font-variant-numeric: tabular-nums; }
+.phone .top .meter { margin-top: var(--space-3); }
+.phone .body { flex: 1; overflow: hidden; padding: 0 var(--space-4); }
+.phone .sheet-head { padding: var(--space-3) var(--space-4); }
+.phone .ledger td { padding: var(--space-3) var(--space-4); }
+.phone .ledger .amt { width: 92px; }
+.phone .later { margin-top: var(--space-3); }
+.phone .capture-m { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--rule); background: var(--sheet); }
+.phone .hold { width: 100%; justify-content: center; padding: var(--space-4); }
+.rec { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--rule-strong); border-radius: var(--radius-lg); background: var(--sheet); margin-bottom: var(--space-4); }
+.rec .wave { display: flex; align-items: center; gap: var(--space-1); height: 32px; }
+.rec .wave i { display: block; width: 3px; height: 100%; border-radius: 2px; background: var(--accent); transform-origin: center; }
+.rec p { font-size: var(--text-caption); color: var(--ink-2); }
+.rec q { color: var(--ink-1); font-size: var(--text-body); }
+.hold.is-held { background: var(--accent-hover); }
+.hold .fill { display: block; height: 2px; width: 100%; background: var(--accent-ink); transform-origin: left; transform: scaleX(0.6); margin-top: var(--space-1); }
+.hold-stack { display: flex; flex-direction: column; align-items: center; }
+.tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule); background: var(--sheet); padding: var(--space-2) 0 var(--space-4); }
+.tabbar span { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); font-size: var(--text-meta); color: var(--ink-3); }
+.tabbar span.on { color: var(--accent); }
+.offline { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--raised); color: var(--ink-2); font-size: var(--text-meta); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms; animation-duration: 1ms; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.8 14.8 20 20"/></symbol>
+    <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.18-2.65"/><path d="M19 12.86a10 10 0 0 0-2.18-1.36"/><path d="m2 2 20 20"/></symbol>
+  </defs>
+</svg>
+
+<!-- Screen 1: web ledger with the capture bar -->
+<section class="screen" id="web-ledger">
+  <header class="bar">
+    <span class="wordmark">Kanjoos-e-<b>Azam</b></span>
+    <nav class="tabs" aria-label="Main">
+      <button class="tab" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Ledger</button>
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Buckets</button>
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg>Tools</button>
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+    </nav>
+    <div class="bar-end">
+      <button class="quiet">हिन्दी <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+      <button class="quiet" aria-label="Switch to dark theme"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <div class="page">
+    <main>
+      <div class="head">
+        <h1>Friday, 17 January</h1>
+        <p>15 days left in the month</p>
+      </div>
+
+      <div class="capture">
+        <button class="hold" aria-describedby="hold-hint"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>Hold to speak</button>
+        <label class="field"><span class="sr-only">Type what you spent</span><span>Or type it: Blinkit 240 doodh aur chips</span><kbd>Enter</kbd></label>
+      </div>
+      <div class="heard" id="hold-hint">
+        <span>Heard</span>
+        <q lang="hi">ऑटो का 180 दिया ऑफिस तक</q>
+        <span class="arrow">logged as Auto, ₹180, Need</span>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>Today</h2>
+          <span>4 entries</span>
+        </div>
+        <table class="ledger">
+          <thead>
+            <tr><th>Time</th><th>Entry</th><th>Bucket</th><th class="amt">Amount</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="t num">08:10</td>
+              <td><span class="what">Chai and bun</span><span class="note">Sharma Tea Stall</span></td>
+              <td class="b">Want</td>
+              <td class="amt num">₹30</td>
+            </tr>
+            <tr class="new">
+              <td class="t num">09:05</td>
+              <td><span class="what">Auto to office</span><span class="note">Indiranagar, by voice</span></td>
+              <td class="b">Need<br><button class="linkbtn undo"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button></td>
+              <td class="amt num">₹180</td>
+            </tr>
+            <tr>
+              <td class="t num">13:40</td>
+              <td><span class="what">Lunch thali</span><span class="note">Shanthi Sagar, CMH Road</span></td>
+              <td class="b">Need</td>
+              <td class="amt num">₹140</td>
+            </tr>
+            <tr>
+              <td class="t num">17:55</td>
+              <td><span class="what">Blinkit order</span><span class="note">Doodh, bread, chips</span>
+                <span class="split num"><span>Need ₹92</span><span>Impulse ₹40</span><span>Fees ₹16</span></span></td>
+              <td class="b">Split in 3</td>
+              <td class="amt num">₹148</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr><td></td><td>Spent today</td><td class="b">Limit ₹600</td><td class="amt num">₹498</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </main>
+
+    <aside class="rail">
+      <div class="today">
+        <p class="label">Left to spend today</p>
+        <p class="figure num">₹102</p>
+        <div class="meter" role="img" aria-label="₹498 of ₹600 spent"><i></i></div>
+        <div class="foot num"><span>₹498 spent</span><span>₹600 limit</span></div>
+      </div>
+
+      <div class="nudge">
+        <p>Tomorrow the <strong>Purple Line</strong> from Indiranagar costs ₹30 and takes 4 minutes longer than the auto.</p>
+        <button class="linkbtn"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Put ₹150 in Goa trip</button>
+      </div>
+
+      <div class="block">
+        <h3>January so far</h3>
+        <svg class="stack" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Need 66 percent, want 20, impulse 9, fees 4">
+          <rect class="seg-need" x="0" width="66.2" height="10"/>
+          <rect class="seg-want" x="66.2" width="20.1" height="10"/>
+          <rect class="seg-imp" x="86.3" width="9.4" height="10"/>
+          <rect class="seg-fee" x="95.7" width="4.3" height="10"/>
+        </svg>
+        <ul class="rows num">
+          <li><span><i class="swatch sw-need"></i>Need</span><span>₹9,420</span></li>
+          <li><span><i class="swatch sw-want"></i>Want</span><span>₹2,860</span></li>
+          <li><span><i class="swatch sw-imp"></i>Impulse</span><span>₹1,340</span></li>
+          <li><span><i class="swatch sw-fee"></i>Delivery and platform fees</span><span>₹612</span></li>
+          <li><span>Total</span><span>₹14,232</span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- Screen 2: buckets with the line-item splitter -->
+<section class="screen" id="web-buckets">
+  <header class="bar">
+    <span class="wordmark">Kanjoos-e-<b>Azam</b></span>
+    <nav class="tabs" aria-label="Main">
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Ledger</button>
+      <button class="tab" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Buckets</button>
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg>Tools</button>
+      <button class="tab"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+    </nav>
+    <div class="bar-end">
+      <button class="quiet">English <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+      <button class="quiet" aria-label="Switch to dark theme"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <div class="page">
+    <main>
+      <div class="head">
+        <h1>Where January went</h1>
+        <p>1 to 17 January</p>
+      </div>
+      <nav class="seg" aria-label="Filter buckets">
+        <a href="#web-buckets" aria-current="true">All</a>
+        <a href="#web-buckets">Need</a>
+        <a href="#web-buckets">Want</a>
+        <a href="#web-buckets">Impulse</a>
+      </nav>
+
+      <div class="sheet">
+        <table class="ledger bucket-table">
+          <thead>
+            <tr><th>Bucket</th><th>Share</th><th>Entries</th><th class="amt">Amount</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="what">Need</span><span class="note">Rent share, groceries, metro, thalis</span></td>
+              <td class="bar-cell"><svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="66 percent"><rect class="track" width="100" height="8"/><rect class="seg-need" width="66.2" height="8"/></svg></td>
+              <td class="b num">41</td>
+              <td class="amt num">₹9,420</td>
+            </tr>
+            <tr>
+              <td><span class="what">Want</span><span class="note">Chai, movie at PVR Forum, Swiggy dinners</span></td>
+              <td class="bar-cell"><svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="20 percent"><rect class="track" width="100" height="8"/><rect class="seg-want" width="20.1" height="8"/></svg></td>
+              <td class="b num">23</td>
+              <td class="amt num">₹2,860</td>
+            </tr>
+            <tr>
+              <td><span class="what">Impulse</span><span class="note">Late night Zepto, chips, a second kurta</span></td>
+              <td class="bar-cell"><svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="9 percent"><rect class="track" width="100" height="8"/><rect class="seg-imp" width="9.4" height="8"/></svg></td>
+              <td class="b num">11</td>
+              <td class="amt num">₹1,340</td>
+            </tr>
+            <tr>
+              <td><span class="what">Fees</span><span class="note">Delivery, platform and small cart charges</span></td>
+              <td class="bar-cell"><svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="4 percent"><rect class="track" width="100" height="8"/><rect class="seg-fee" width="4.3" height="8"/></svg></td>
+              <td class="b num">19</td>
+              <td class="amt num">₹612</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr><td>Total</td><td></td><td class="b num">94</td><td class="amt num">₹14,232</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </main>
+
+    <aside class="rail">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>Split a bill</h2>
+          <span class="num">Blinkit, 17:55</span>
+        </div>
+        <table class="ledger">
+          <tbody>
+            <tr><td><span class="what">Amul Taaza 1 L</span><span class="pick"><span class="on">Need</span><span>Want</span><span>Impulse</span></span></td><td class="amt num">₹68</td></tr>
+            <tr><td><span class="what">Harvest Gold bread</span><span class="pick"><span class="on">Need</span><span>Want</span><span>Impulse</span></span></td><td class="amt num">₹24</td></tr>
+            <tr><td><span class="what">Lay’s Magic Masala x2</span><span class="pick"><span>Need</span><span>Want</span><span class="on-imp">Impulse</span></span></td><td class="amt num">₹40</td></tr>
+            <tr><td><span class="what">Delivery and handling</span><span class="note">Counted as fees</span></td><td class="amt num">₹16</td></tr>
+          </tbody>
+          <tfoot><tr><td>Bill total</td><td class="amt num">₹148</td></tr></tfoot>
+        </table>
+      </div>
+
+      <div class="empty">
+        <svg viewBox="0 0 96 72" aria-hidden="true"><rect x="8" y="6" width="80" height="60" rx="3"/><line x1="8" y1="18" x2="88" y2="18"/><line x1="8" y1="30" x2="88" y2="30"/><line x1="8" y1="42" x2="88" y2="42"/><line x1="8" y1="54" x2="88" y2="54"/><line x1="68" y1="6" x2="68" y2="66"/><line x1="70" y1="6" x2="70" y2="66"/></svg>
+        <div>
+          <p>No udhaar this month. When a friend owes you for a shared bill, it shows here.</p>
+          <button class="linkbtn"><svg class="icon" aria-hidden="true"><use href="#i-scissors"/></svg>Split the Meghana Foods dinner</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- Screen 3: mobile, recording state (light) and ledger (dark), Hindi UI -->
+<section class="screen" id="mobile-ledger">
+  <div class="phones">
+    <div class="phone-wrap">
+      <div class="phone" lang="hi">
+        <div class="status num"><span>9:05</span><span>4G</span></div>
+        <div class="top">
+          <p>आज बचे</p>
+          <p class="figure num">₹570</p>
+          <div class="meter" role="img" aria-label="₹30 of ₹600 spent"><i style="transform: scaleX(.05)"></i></div>
+        </div>
+        <div class="body">
+          <div class="rec" aria-live="polite">
+            <div class="wave" aria-hidden="true">
+              <i style="transform: scaleY(.2)"></i><i style="transform: scaleY(.35)"></i><i style="transform: scaleY(.6)"></i><i style="transform: scaleY(.9)"></i><i style="transform: scaleY(.7)"></i><i style="transform: scaleY(.4)"></i><i style="transform: scaleY(.55)"></i><i style="transform: scaleY(.8)"></i><i style="transform: scaleY(1)"></i><i style="transform: scaleY(.65)"></i><i style="transform: scaleY(.3)"></i><i style="transform: scaleY(.45)"></i><i style="transform: scaleY(.7)"></i><i style="transform: scaleY(.5)"></i><i style="transform: scaleY(.25)"></i><i style="transform: scaleY(.15)"></i><i style="transform: scaleY(.12)"></i><i style="transform: scaleY(.12)"></i>
+            </div>
+            <p>सुन रहे हैं</p>
+            <q>ऑटो का 180 दिया ऑफिस तक</q>
+          </div>
+          <div class="sheet">
+            <div class="sheet-head"><h2>आज</h2><span>1 एंट्री</span></div>
+            <table class="ledger">
+              <tbody>
+                <tr><td><span class="what">चाय और बन</span><span class="note num">08:10, Sharma Tea Stall</span></td><td class="amt num">₹30</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="sheet later">
+            <div class="sheet-head"><h2>कल</h2><span class="num">₹412</span></div>
+            <table class="ledger">
+              <tbody>
+                <tr><td><span class="what">मेट्रो, MG Road</span><span class="note num">19:20, ज़रूरत</span></td><td class="amt num">₹34</td></tr>
+                <tr><td><span class="what">Swiggy, Meghana Foods</span><span class="note num">21:05, चाहत</span></td><td class="amt num">₹378</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="capture-m">
+          <button class="hold is-held"><span class="hold-stack"><span><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg> छोड़ें तो लिख देंगे</span><span class="fill"></span></span></button>
+        </div>
+        <div class="tabbar">
+          <span class="on"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>खाता</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>बकेट</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg>टूल्स</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>सेटिंग्स</span>
+        </div>
+      </div>
+      <p>Holding to speak, light</p>
+    </div>
+
+    <div class="phone-wrap">
+      <div class="phone" data-theme="dark" lang="hi">
+        <div class="status num"><span>18:02</span><span>4G</span></div>
+        <div class="offline"><svg class="icon" aria-hidden="true"><use href="#i-wifioff"/></svg>ऑफ़लाइन, 1 एंट्री बाद में भेजेंगे</div>
+        <div class="top">
+          <p>आज बचे</p>
+          <p class="figure num">₹102</p>
+          <div class="meter" role="img" aria-label="₹498 of ₹600 spent"><i></i></div>
+        </div>
+        <div class="body">
+          <div class="sheet">
+            <div class="sheet-head"><h2>आज</h2><span>4 एंट्री</span></div>
+            <table class="ledger">
+              <tbody>
+                <tr><td><span class="what">चाय और बन</span><span class="note num">08:10, चाहत</span></td><td class="amt num">₹30</td></tr>
+                <tr class="new"><td><span class="what">ऑटो, ऑफिस तक</span><span class="note num">09:05, ज़रूरत</span><button class="linkbtn undo"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>वापस लें</button></td><td class="amt num">₹180</td></tr>
+                <tr><td><span class="what">थाली</span><span class="note num">13:40, ज़रूरत</span></td><td class="amt num">₹140</td></tr>
+                <tr><td><span class="what">Blinkit</span><span class="note num">17:55, 3 हिस्से</span></td><td class="amt num">₹148</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="capture-m">
+          <button class="hold"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>बोलने के लिए दबाए रखें</button>
+        </div>
+        <div class="tabbar">
+          <span class="on"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>खाता</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>बकेट</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg>टूल्स</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>सेटिंग्स</span>
+        </div>
+      </div>
+      <p>Ledger with one queued entry, dark</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
