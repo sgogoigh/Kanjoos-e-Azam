@@ -36,3 +36,10 @@ export const REGIONAL_VOICE_HINTS: Record<string, string> = {
   "hi-IN": "Chai 20, Indiranagar se Majestic auto 180, Blinkit 240 doodh aur chips",
   "en-IN": "Coffee 40, Indiranagar to Majestic auto 180, Blinkit 240 milk and chips",
 };
+
+export const TRANSIT_PREFS = [
+  { id: "smart_tradeoff", label: "Smart trade-off" },
+  { id: "always_suggest", label: "Always suggest" },
+  { id: "metro_only", label: "Metro only" },
+  { id: "comfort_first", label: "Comfort first" },
+] as const;

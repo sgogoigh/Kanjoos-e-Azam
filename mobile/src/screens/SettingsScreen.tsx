@@ -12,6 +12,7 @@ interface Props {
   /** Opens the onboarding and preferences flow. */
   onOpenPreferences: () => void;
   onRefreshWorkspace: () => Promise<void>;
+  onSignOut: () => void;
 }
 
 const THEMES: Array<{ id: MobileThemePreference; label: string }> = [
@@ -20,7 +21,7 @@ const THEMES: Array<{ id: MobileThemePreference; label: string }> = [
   { id: "system", label: "System" },
 ];
 
-export default function SettingsScreen({ user, onOpenPreferences, onRefreshWorkspace }: Props) {
+export default function SettingsScreen({ user, onOpenPreferences, onRefreshWorkspace, onSignOut }: Props) {
   const { t, languageCode } = useI18n();
   const { tokens, preference, setMode } = useMobileTheme();
   const type = typeFor(languageCode);
@@ -75,6 +76,7 @@ export default function SettingsScreen({ user, onOpenPreferences, onRefreshWorks
           },
           tokens.spent
         )}
+        {link(t("btn_sign_out"), onSignOut)}
       </View>
 
       <Text accessibilityRole="header" style={heading}>About</Text>

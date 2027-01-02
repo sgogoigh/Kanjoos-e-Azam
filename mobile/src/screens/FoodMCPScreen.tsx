@@ -1,18 +1,23 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
+import LedgerRow from "../components/LedgerRow";
+import { Button, Chips, Field, Heading, Link, Page, Sheet, Txt, ui } from "../components/ui";
 import { mobileApi } from "../lib/api";
 import { speakWithSarvamNative } from "../lib/audio";
 import { formatINR } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { COLORS } from "../theme/colors";
+import { SPACE } from "../theme/tokens";
 import type { MCPConnectionInfo, UserProfile } from "../types/api";
 
 interface Props {
   user: UserProfile;
   onClaimed: () => Promise<void>;
 }
+
+const PROVIDERS: Record<MCPConnectionInfo["provider"], string> = { zomato: "Zomato", swiggy: "Swiggy", instamart: "Instamart" };
+const CRAVINGS = ["Chicken Biryani", "Paneer Butter Masala", "Masala Dosa", "Momos", "Cold Coffee"].map((c) => ({ id: c, label: c }));
 
 export default function FoodMCPScreen({ user, onClaimed }: Props) {
   const { t } = useI18n();
@@ -33,7 +38,7 @@ export default function FoodMCPScreen({ user, onClaimed }: Props) {
       const res = await mobileApi.optimizeFood({ craving: query, city: user.city, min_rating: 4.1, include_recipe: true });
       setResult(res);
     } catch (e) {
-      Alert.alert("Food MCP", (e as Error).message);
+      Alert.alert(t("nav_food"), (e as Error).message);
     } finally {
       setLoading(false);
     }
@@ -58,112 +63,93 @@ export default function FoodMCPScreen({ user, onClaimed }: Props) {
     steps: string[];
   } | undefined;
 
+  const swapSavings = Number(result?.delivery_swap_savings_inr || 0);
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>Zomato & Swiggy MCP (Live + Sandbox Toggle)</Text>
-        {conns.map((c) => (
-          <View key={c.provider} style={styles.rowBetween}>
-            <Text style={styles.bold}>{c.provider.toUpperCase()} ({c.mode})</Text>
-            <View style={styles.row}>
-              <TouchableOpacity style={styles.chipBtn} onPress={() => toggleMCP(c)}>
-                <Text style={styles.chipText}>Switch</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.oauthBtn} onPress={() => openOAuth(c.provider)}>
-                <Text style={styles.whiteText}>OAuth</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
-      </View>
+    <Page>
+      <Heading>{t("food_title")}</Heading>
+      <Sheet>
+        <Field value={craving} onChangeText={setCraving} placeholder="Biryani, paneer roll, dosa" onSubmitEditing={() => search()} />
+        <Chips
+          options={CRAVINGS}
+          value={craving}
+          onChange={(item) => {
+            setCraving(item);
+            search(item);
+          }}
+        />
+        <Button primary label={t("food_find_swap")} onPress={() => search()} loading={loading} />
+      </Sheet>
 
-      <View style={styles.card}>
-        <Text style={styles.title}>{t("food_title")}</Text>
-        <View style={styles.row}>
-          <TextInput value={craving} onChangeText={setCraving} style={styles.input} placeholder="Biryani, Paneer Roll, Dosa..." />
-          <TouchableOpacity style={styles.searchBtn} onPress={() => search()} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.whiteText}>{t("food_find_swap")}</Text>}
-          </TouchableOpacity>
-        </View>
-        <View style={styles.row}>
-          {["Chicken Biryani", "Paneer Butter Masala", "Masala Dosa", "Momos", "Cold Coffee"].map((item) => (
-            <TouchableOpacity
-              key={item}
-              style={styles.chipBtn}
-              onPress={() => {
-                setCraving(item);
-                search(item);
-              }}
+      {(best || recipe) && (
+        <Sheet flush>
+          <LedgerRow head title="Compare" amount="Cost" />
+          {best && (
+            <LedgerRow
+              title={String(best.dish)}
+              meta={`${String(best.restaurant)} on ${String(best.platform)}, ${String(best.rating)} rating, includes ${formatINR(Number(best.convenience_tax))} fees`}
+              amount={formatINR(Number(best.landed_cost_inr))}
             >
-              <Text style={styles.chipText}>{item}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {best && (
-        <View style={styles.card}>
-          <Text style={styles.badge}>SMARTEST DELIVERY DEAL · {String(best.platform).toUpperCase()}</Text>
-          <Text style={styles.dish}>{String(best.dish)} ({String(best.rating)}★)</Text>
-          <Text style={styles.muted}>{String(best.restaurant)} · Landed: {formatINR(Number(best.landed_cost_inr))} (incl. {formatINR(Number(best.convenience_tax))} fees)</Text>
-          {Number(result?.delivery_swap_savings_inr || 0) > 0 && (
-            <TouchableOpacity
-              style={styles.claimBtn}
-              onPress={async () => {
-                const saved = Number(result?.delivery_swap_savings_inr);
-                await mobileApi.claimSavings(saved, `Swapped to ${best.restaurant}`);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                Alert.alert("Claimed!", `Saved ${formatINR(saved)} into your Goal Jar!`);
-                await onClaimed();
-              }}
-            >
-              <Text style={styles.whiteText}>Claim {formatINR(Number(result?.delivery_swap_savings_inr))} Swap Savings</Text>
-            </TouchableOpacity>
+              {swapSavings > 0 && (
+                <Link
+                  label={`Save ${formatINR(swapSavings)} with this`}
+                  onPress={async () => {
+                    await mobileApi.claimSavings(swapSavings, `Swapped to ${best.restaurant}`);
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                    Alert.alert("Saved", `${formatINR(swapSavings)} added to your goal.`);
+                    await onClaimed();
+                  }}
+                />
+              )}
+            </LedgerRow>
           )}
-        </View>
+          {recipe && (
+            <LedgerRow
+              title={`Cook at home: ${recipe.title}`}
+              meta={`Saves ${formatINR(recipe.savings_vs_delivery_inr)}`}
+              amount={formatINR(recipe.estimated_home_cost_inr)}
+            />
+          )}
+        </Sheet>
       )}
 
       {recipe && (
-        <View style={styles.pineCard}>
-          <Text style={styles.amberBadge}>COOK IT INSTEAD · SAVE {formatINR(recipe.savings_vs_delivery_inr)}</Text>
-          <Text style={styles.pineTitle}>{recipe.title}</Text>
-          <Text style={styles.pineSub}>Home Cost: {formatINR(recipe.estimated_home_cost_inr)}</Text>
-          {recipe.steps.map((s, i) => (
-            <Text key={i} style={styles.stepText}>{i + 1}. {s}</Text>
+        <Sheet>
+          <Txt strong>{t("food_cook_instead")}</Txt>
+          {recipe.steps.map((step, i) => (
+            <Txt key={i} tone="ink2">
+              {i + 1}. {step}
+            </Txt>
           ))}
-          <TouchableOpacity
-            style={styles.searchBtn}
+          <Button
+            label={t("food_cook_voice")}
             onPress={() => speakWithSarvamNative(`${recipe.title}. ${recipe.steps.join(" ")}`, user.preferred_language, user.persona)}
-          >
-            <Text style={styles.whiteText}>🔊 Cook With Me (Sarvam Voice)</Text>
-          </TouchableOpacity>
-        </View>
+          />
+        </Sheet>
       )}
-    </ScrollView>
+
+      {conns.length > 0 && (
+        <>
+          <Heading>Delivery accounts</Heading>
+          <Sheet>
+            {conns.map((c) => (
+              <View key={c.provider}>
+                <Txt>
+                  {PROVIDERS[c.provider] || c.provider}: {c.mode === "live_mcp" ? "live prices" : "sample prices"}
+                </Txt>
+                <View style={[ui.row, styles.links]}>
+                  <Link label={c.mode === "sandbox" ? "Use live prices" : "Use sample prices"} onPress={() => toggleMCP(c)} />
+                  <Link label="Sign in" onPress={() => openOAuth(c.provider)} />
+                </View>
+              </View>
+            ))}
+          </Sheet>
+        </>
+      )}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.canvas },
-  container: { padding: 16, gap: 12, paddingBottom: 30 },
-  card: { backgroundColor: COLORS.surface, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border, padding: 16, gap: 10 },
-  pineCard: { backgroundColor: COLORS.pine, borderRadius: 22, padding: 16, gap: 8 },
-  title: { fontSize: 14, fontWeight: "800", color: COLORS.pine },
-  bold: { fontSize: 12, fontWeight: "800", color: COLORS.text },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  input: { flex: 1, minWidth: 160, backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, padding: 11, fontSize: 13 },
-  searchBtn: { backgroundColor: COLORS.saffron, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 14, alignItems: "center" },
-  oauthBtn: { backgroundColor: COLORS.indigo, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  claimBtn: { backgroundColor: COLORS.emerald, paddingVertical: 12, borderRadius: 14, alignItems: "center" },
-  chipBtn: { backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  chipText: { fontSize: 11, fontWeight: "700", color: COLORS.text },
-  whiteText: { color: "#fff", fontSize: 12, fontWeight: "800" },
-  badge: { fontSize: 10, fontWeight: "800", color: COLORS.emerald },
-  dish: { fontSize: 16, fontWeight: "800", color: COLORS.text },
-  muted: { fontSize: 12, color: COLORS.muted },
-  amberBadge: { fontSize: 10, fontWeight: "800", color: "#FBBF24" },
-  pineTitle: { fontSize: 17, fontWeight: "800", color: "#fff" },
-  pineSub: { fontSize: 12, color: "#6EE7B7", fontWeight: "700" },
-  stepText: { fontSize: 12, color: "#ECFDF5", lineHeight: 18 },
+  links: { gap: SPACE[4] },
 });

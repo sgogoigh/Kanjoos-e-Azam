@@ -1,137 +1,193 @@
-import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
+import HoldToSpeak from "../components/HoldToSpeak";
+import LedgerRow from "../components/LedgerRow";
+import { Button, Field, IconButton, Link, Page, Sheet, Txt, ui, useUi } from "../components/ui";
 import { mobileApi } from "../lib/api";
 import { speakWithSarvamNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { formatINR, REGIONAL_VOICE_HINTS } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue, newOfflineRequestId } from "../lib/offlineQueue";
-import { COLORS } from "../theme/colors";
-import { FONTS, HERO, LEGACY_TYPE as TYPE, PALETTE, WEIGHT } from "../theme/tokens";
-import type { DashboardSummary, Nudge, UserProfile } from "../types/api";
+import {
+  enqueueOfflineExpense,
+  flushOfflineQueue,
+  listOfflineQueue,
+  newOfflineRequestId,
+  OfflineQueuedExpense,
+} from "../lib/offlineQueue";
+import { RADIUS, SPACE, TABULAR } from "../theme/tokens";
+import type { DashboardSummary, Expense, Nudge, UserProfile } from "../types/api";
 
 interface Props {
   user: UserProfile;
   dashboard: DashboardSummary | null;
+  expenses: Expense[];
   onRefresh: () => Promise<void>;
-  onOpenSettings: () => void;
 }
 
-export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSettings }: Props) {
+const UNDO_MS = 8000;
+const EARLIER_DAYS = 7;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const NO_AMOUNT = "No amount found. Try: Blinkit 240 doodh aur chips";
+const MIC_OFF = "Microphone is off. Type instead, or allow it in settings.";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function groupByDay(expenses: Expense[]): Array<{ key: string; date: Date; rows: Expense[] }> {
+  const days = new Map<string, { key: string; date: Date; rows: Expense[] }>();
+  [...expenses]
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))
+    .forEach((expense) => {
+      const date = new Date(expense.occurred_at);
+      const key = date.toDateString();
+      if (!days.has(key)) days.set(key, { key, date, rows: [] });
+      days.get(key)?.rows.push(expense);
+    });
+  return [...days.values()];
+}
+
+const total = (rows: Expense[]) => rows.reduce((sum, row) => sum + row.user_share_amount, 0);
+
+export default function DashboardScreen({ user, dashboard, expenses, onRefresh }: Props) {
   const { t } = useI18n();
+  const { tokens } = useUi();
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [heard, setHeard] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [offlineCount, setOfflineCount] = useState(0);
+  const [queued, setQueued] = useState<OfflineQueuedExpense[]>([]);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const budget = dashboard?.budget;
 
   useEffect(() => {
     listOfflineQueue()
-      .then((q) => setOfflineCount(q.length))
+      .then(setQueued)
       .catch(() => {});
+    return () => clearTimeout(undoTimer.current);
   }, []);
 
+  function clearMessages() {
+    setError(null);
+    setStatus(null);
+    setHeard(null);
+  }
+
+  /** Marks the rows just saved so they show Undo until the timer or the next entry. */
+  async function filed(saved: unknown[]) {
+    if (saved.length === 0) {
+      setError(NO_AMOUNT);
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setStatus("Filed");
+    clearTimeout(undoTimer.current);
+    setFresh(saved.map((row) => String((row as { id?: unknown }).id)));
+    undoTimer.current = setTimeout(() => setFresh([]), UNDO_MS);
+    // A refresh failure after a successful save must not look like a failed save.
+    await onRefresh().catch(() => setError("Saved. Pull down to refresh the ledger."));
+  }
+
+  async function undo(id: string) {
+    try {
+      await mobileApi.deleteExpense(id);
+      setFresh((ids) => ids.filter((x) => x !== id));
+      setStatus(null);
+      await onRefresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   async function handleFlushOffline() {
-    setBusy("Syncing queued offline expenses...");
+    clearMessages();
+    setBusy("Syncing");
     try {
       const { synced, remaining } = await flushOfflineQueue();
-      setOfflineCount(remaining);
+      setQueued(await listOfflineQueue());
       if (synced > 0) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        Alert.alert("Offline Sync Complete!", `Synced ${synced} queued expense(s). Remaining: ${remaining}.`);
+        setStatus(`Synced ${synced}. Waiting: ${remaining}.`);
         await onRefresh();
       } else if (remaining > 0) {
-        Alert.alert("Still Offline", `${remaining} expense(s) remain safely queued on device.`);
+        setStatus("Still offline. Entries are saved on this phone.");
       }
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setBusy(null);
     }
   }
 
   async function handleTextLog() {
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
     const raw = text.trim();
     // One idempotency id per entry, reused if it is queued and retried, so it can never be saved twice.
     const requestId = newOfflineRequestId();
-    setBusy("Sarvam 105B + Prism classifying...");
+    clearMessages();
+    setBusy("Reading");
     let res: Awaited<ReturnType<typeof mobileApi.parseText>> | null = null;
     try {
       res = await mobileApi.parseText(raw, "manual", true, requestId);
     } catch (e) {
       if (e instanceof TypeError) {
         // fetch itself failed (no network): queue it. HTTP errors are shown, not queued.
-        const queued = await enqueueOfflineExpense(raw, "manual", requestId);
-        setOfflineCount(queued.length);
+        setQueued(await enqueueOfflineExpense(raw, "manual", requestId));
         setText("");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-        Alert.alert(
-          "Saved Offline!",
-          `No connection right now — "${raw}" is safely queued (${queued.length} pending) and will sync when you tap the Offline banner!`
-        );
       } else {
-        Alert.alert("Could not log expense", (e as Error).message || "Please try again.");
+        setError((e as Error).message || "Could not log that. Try again.");
       }
     } finally {
       setBusy(null);
     }
     if (!res) return;
     setText("");
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert("Logged!", `Saved ${res.saved_expenses.length} expense(s) via ${res.sarvam_model_used}.`);
-    // Outside the try: a refresh failure after a successful save must not queue the entry again.
-    await onRefresh().catch(() => {});
+    await filed(res.saved_expenses);
   }
 
-  async function toggleMic() {
-    if (recording) {
-      setRecording(false);
-      setBusy("Sarvam Saaras V4 transcribing & extracting...");
-      try {
-        const uri = await stopNativeRecording();
-        const res = await mobileApi.uploadVoiceExpense(uri, user.preferred_language);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        Alert.alert(
-          `Heard (${res.stt_model})`,
-          `"${res.transcript}"\n\nLogged ${res.parse_result.saved_expenses.length} expense(s)!`
-        );
-        await onRefresh();
-      } catch (e) {
-        Alert.alert("Voice Error", (e as Error).message);
-      } finally {
-        setBusy(null);
-      }
-      return;
-    }
-
+  async function startVoice(): Promise<boolean> {
+    clearMessages();
     try {
       await startNativeRecording();
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       setRecording(true);
+      return true;
     } catch (e) {
-      Alert.alert("Microphone", (e as Error).message);
+      const message = (e as Error).message;
+      setError(/permission/i.test(message) ? MIC_OFF : message);
+      return false;
+    }
+  }
+
+  async function stopVoice() {
+    setRecording(false);
+    setBusy("Reading");
+    try {
+      const uri = await stopNativeRecording();
+      const res = await mobileApi.uploadVoiceExpense(uri, user.preferred_language);
+      setHeard(res.transcript);
+      await filed(res.parse_result.saved_expenses);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
     }
   }
 
   async function handleScanReceipt(useCamera: boolean) {
+    clearMessages();
     try {
       const perm = useCamera
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Permission Required", "Allow camera/photos access to scan UPI screenshots & receipts.");
+        Alert.alert("Permission needed", "Allow camera or photos to read bills and UPI screenshots.");
         return;
       }
       const picked = useCamera
@@ -139,16 +195,13 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
         : await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
       if (picked.canceled || !picked.assets[0]?.uri) return;
 
-      setBusy("Sarvam Vision scanning receipt items & fees...");
+      setBusy("Reading");
       const res = await mobileApi.scanReceipt(picked.assets[0].uri);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert(
-        "Receipt Scanned",
-        `${res.candidate.merchant || "Bill"}: ${formatINR(Number(res.candidate.amount || 0))}`
-      );
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      setStatus(`Filed ${res.candidate.merchant || "bill"}, ${formatINR(Number(res.candidate.amount || 0))}`);
       await onRefresh();
     } catch (e) {
-      Alert.alert("Scan Error", (e as Error).message);
+      setError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -156,263 +209,252 @@ export default function DashboardScreen({ user, dashboard, onRefresh, onOpenSett
 
   async function handleClaimNudge(n: Nudge) {
     const amt = Math.max(20, Math.round(n.potential_savings_inr || 50));
-    const res = await mobileApi.claimSavings(amt, n.title, n.id);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Alert.alert("Savings Claimed!", `Dropped ${formatINR(res.claimed_inr)} into ${res.goal_jar.title} (+30 XP)!`);
-    await onRefresh();
+    try {
+      const res = await mobileApi.claimSavings(amt, n.title, n.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setStatus(`Put ${formatINR(res.claimed_inr)} into ${res.goal_jar.title}.`);
+      await onRefresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   const regionalHint = REGIONAL_VOICE_HINTS[user.preferred_language] || REGIONAL_VOICE_HINTS["en-IN"];
+  const days = groupByDay(expenses);
+  const now = new Date();
+  const todayKey = now.toDateString();
+  const yesterdayKey = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
+  const today = days.find((day) => day.key === todayKey)?.rows ?? [];
+  const earlier = days.filter((day) => day.key !== todayKey).slice(0, EARLIER_DAYS);
+  const nudge = dashboard?.pending_nudges[0];
+  const pct = budget ? Math.min(100, Math.max(0, budget.pct_used_today)) : 0;
+  const tierLabel = (tier: Expense["intent_tier"]) => t(`filter_${tier}`);
+
+  function expenseRow(expense: Expense) {
+    const at = new Date(expense.occurred_at);
+    const isFresh = fresh.includes(expense.id);
+    const parts = expense.line_items.length;
+    return (
+      <LedgerRow
+        key={expense.id}
+        title={expense.description ? `${expense.merchant}, ${expense.description}` : expense.merchant}
+        meta={`${pad(at.getHours())}:${pad(at.getMinutes())}, ${parts > 1 ? `${parts} parts` : tierLabel(expense.intent_tier)}`}
+        amount={formatINR(expense.user_share_amount)}
+        fresh={isFresh}
+      >
+        {/* Split entries carry udhaar, so only plain ones can be undone here. */}
+        {isFresh && !expense.is_split && <Link label={t("btn_undo", "Undo")} onPress={() => undo(expense.id)} />}
+      </LedgerRow>
+    );
+  }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await onRefresh();
-            setRefreshing(false);
-          }}
-        />
-      }
-    >
-      {/* Top Header */}
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.greeting}>{t("greeting_namaste")}, {user.name.split(" ")[0]} 👋</Text>
-          <Text style={styles.subPill}>
-            📍 {user.city} · {user.preferred_language} · 🔥 {dashboard?.streak_days || 1}d
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.settingsChip} onPress={onOpenSettings}>
-          <Text style={styles.settingsText}>⚙ Prefs</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Offline Sync Queue Banner */}
-      {offlineCount > 0 && (
-        <TouchableOpacity style={styles.offlineBanner} onPress={handleFlushOffline}>
-          <Text style={styles.offlineBannerText}>
-            📴 {offlineCount} · {t("offline_queue_banner")}
-          </Text>
-        </TouchableOpacity>
+    <View style={[ui.flex, { backgroundColor: tokens.paper }]}>
+      {queued.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Tries to sync now"
+          onPress={handleFlushOffline}
+          style={[styles.banner, { backgroundColor: tokens.raised }]}
+        >
+          <Feather name="wifi-off" size={16} color={tokens.ink2} />
+          <Txt variant="caption" tone="ink2" style={ui.flex}>
+            {t("offline_entries", "Offline. {n} will sync later.").replace(
+              "{n}",
+              queued.length === 1 ? "1 entry" : `${queued.length} entries`
+            )}
+          </Txt>
+        </Pressable>
       )}
 
-      {/* Hero Daily Safe-to-Spend Card */}
-      {budget && (
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>
-            {t("daily_safe_to_spend").toUpperCase()} · {budget.days_remaining_inclusive} {t("days_left").toUpperCase()}
-          </Text>
-          <Text style={styles.heroAmount}>{formatINR(budget.left_today)}</Text>
-          <Text style={styles.heroSub}>
-            {t("left_today")} ({formatINR(budget.daily_limit)}) · {budget.rank.current_rank}
-          </Text>
-
-          <View style={styles.barTrack}>
+      <Page
+        refreshControl={
+          <RefreshControl
+            tintColor={tokens.accent}
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await onRefresh().catch(() => setError("Could not refresh. Check your connection."));
+              setRefreshing(false);
+            }}
+          />
+        }
+      >
+        <View style={ui.inset}>
+          <Txt variant="caption" tone="ink3">
+            {t("left_today")}
+          </Txt>
+          <Txt variant="figure" tone={budget ? "ink1" : "ink3"} style={TABULAR}>
+            {budget ? formatINR(budget.left_today) : "₹..."}
+          </Txt>
+          <View style={[styles.meter, { backgroundColor: tokens.raised }]}>
             <View
-              style={[
-                styles.barFill,
-                {
-                  width: `${Math.min(100, Math.max(0, budget.pct_used_today))}%`,
-                  backgroundColor: budget.status === "over" ? HERO.fillOver : budget.status === "caution" ? HERO.fillCaution : HERO.fill,
-                },
-              ]}
+              style={[styles.meterFill, { width: `${pct}%`, backgroundColor: budget?.status === "over" ? tokens.spent : tokens.ink2 }]}
             />
           </View>
-
-          <View style={styles.metricRow}>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>{t("convenience_tax")}</Text>
-              <Text style={styles.metricValAmber}>{formatINR(budget.convenience_tax_month)}</Text>
-            </View>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>{t("impulse_spend")}</Text>
-              <Text style={styles.metricValRose}>{formatINR(budget.impulse_spend_month)}</Text>
-            </View>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricLabel}>{t("real_saved")}</Text>
-              <Text style={styles.metricValGreen}>{formatINR(dashboard?.total_claimed_savings || 0)}</Text>
-            </View>
-          </View>
+          {budget && (
+            <Txt variant="meta" tone="ink3">
+              {formatINR(budget.spent_today)} of {formatINR(budget.daily_limit)}, {budget.days_remaining_inclusive} {t("days_left")}
+            </Txt>
+          )}
         </View>
-      )}
 
-      {/* Multi-Modal Native Capture Card */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{t("capture_title")}</Text>
-        <View style={styles.captureRow}>
-          <TouchableOpacity
-            style={[styles.micBtn, recording && styles.micBtnRecording]}
-            onPress={toggleMic}
-          >
-            <Text style={styles.micIcon}>{recording ? "⏹" : "🎙️"}</Text>
-          </TouchableOpacity>
-          <TextInput
+        <View style={[ui.inset, styles.capture]}>
+          <Field
             value={text}
             onChangeText={setText}
             placeholder={regionalHint}
-            placeholderTextColor={COLORS.muted}
-            style={styles.input}
+            returnKeyType="done"
+            onSubmitEditing={handleTextLog}
+            style={ui.flex}
           />
-          <TouchableOpacity style={styles.logBtn} onPress={handleTextLog}>
-            <Text style={styles.logBtnText}>{t("btn_log")}</Text>
-          </TouchableOpacity>
+          <Button label={t("btn_log")} onPress={handleTextLog} disabled={!text.trim()} />
+        </View>
+        <View style={[ui.inset, ui.row]}>
+          <IconButton name="camera" label={t("btn_scan_bill")} onPress={() => handleScanReceipt(true)} />
+          <IconButton name="image" label="Read a UPI screenshot" onPress={() => handleScanReceipt(false)} />
+          <Link label="Try a sample" onPress={() => setText(regionalHint)} />
         </View>
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.chipBtn} onPress={() => setText(regionalHint)}>
-            <Text style={styles.chipBtnText}>✨ Sample ({user.preferred_language})</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.chipBtn} onPress={() => handleScanReceipt(true)}>
-            <Text style={styles.chipBtnText}>📸 {t("btn_scan_bill")}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.chipBtn} onPress={() => handleScanReceipt(false)}>
-            <Text style={styles.chipBtnText}>🖼️ UPI Screenshot</Text>
-          </TouchableOpacity>
-        </View>
-        {busy && (
-          <View style={styles.busyRow}>
-            <ActivityIndicator size="small" color={COLORS.emerald} />
-            <Text style={styles.busyText}>{busy}</Text>
-          </View>
-        )}
-      </View>
-
-      {/* Active Nudges ("Was that really necessary?") */}
-      {dashboard && dashboard.pending_nudges.length > 0 && (
-        <View style={{ gap: 10 }}>
-          <Text style={styles.sectionHeading}>{t("active_nudges")}</Text>
-          {dashboard.pending_nudges.slice(0, 4).map((n) => (
-            <View key={n.id} style={styles.card}>
-              <View style={styles.headerRow}>
-                <Text style={styles.nudgeTitle}>{n.title}</Text>
-                <TouchableOpacity
-                  style={styles.speakBtn}
-                  onPress={() => speakWithSarvamNative(n.message_localized || n.message, user.preferred_language, user.persona)}
-                >
-                  <Text style={styles.speakBtnText}>🔊 {t("btn_speak")}</Text>
-                </TouchableOpacity>
+        <View accessibilityLiveRegion="polite" style={ui.inset}>
+          {recording && (
+            <View style={[styles.heard, { borderColor: tokens.ruleStrong, backgroundColor: tokens.sheet }]}>
+              <View style={styles.bars}>
+                {[8, 14, 22, 12, 28, 18, 30, 16, 24, 10, 14, 6].map((height, i) => (
+                  <View key={i} style={[styles.bar, { height, backgroundColor: tokens.accent }]} />
+                ))}
               </View>
-              <Text style={styles.muted}>{n.message_localized || n.message}</Text>
-              <View style={styles.actionRow}>
-                {n.potential_savings_inr > 0 && (
-                  <TouchableOpacity style={styles.claimBtn} onPress={() => handleClaimNudge(n)}>
-                    <Text style={styles.claimBtnText}>{t("btn_claim_savings")} ({formatINR(n.potential_savings_inr)})</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={styles.chipBtn}
-                  onPress={async () => {
-                    await mobileApi.actNudge(n.id, "dismissed");
+              <Txt variant="caption" tone="ink2">Listening</Txt>
+            </View>
+          )}
+          {busy && <Txt variant="caption" tone="ink2">{busy}</Txt>}
+          {heard && <Txt>“{heard}”</Txt>}
+          {status && <Txt variant="caption" tone="ink2">{status}</Txt>}
+          {error && (
+            <View style={ui.row}>
+              <Feather name="alert-circle" size={16} color={tokens.spent} />
+              <Txt variant="caption" style={ui.flex}>{error}</Txt>
+            </View>
+          )}
+        </View>
+
+        <Sheet flush>
+          <LedgerRow head title="Today" amount={dashboard ? formatINR(total(today)) : ""} />
+          {queued.map((item) => (
+            <LedgerRow key={item.id} title={item.text} meta="Waiting to sync" />
+          ))}
+          {!dashboard &&
+            [0, 1, 2].map((i) => (
+              <View key={i} style={[styles.skeleton, { borderColor: tokens.rule }]}>
+                <View style={[styles.skeletonLine, { backgroundColor: tokens.raised }]} />
+              </View>
+            ))}
+          {dashboard && today.map(expenseRow)}
+          {dashboard && today.length === 0 && queued.length === 0 && (
+            <View style={styles.empty}>
+              <View style={[styles.drawing, { borderColor: tokens.edge }]}>
+                {[0, 1, 2].map((i) => (
+                  <View key={i} style={[styles.drawingLine, { borderColor: tokens.edge }]} />
+                ))}
+                <View style={[styles.drawingColumn, { borderColor: tokens.edge }]} />
+              </View>
+              <Txt tone="ink2" style={ui.center}>
+                {t("empty_ledger", "Nothing logged today. Hold the button and say what you spent.")}
+              </Txt>
+            </View>
+          )}
+        </Sheet>
+
+        {earlier.map((day) => (
+          <Sheet key={day.key} flush>
+            <LedgerRow
+              head
+              title={day.key === yesterdayKey ? "Yesterday" : `${day.date.getDate()} ${MONTHS[day.date.getMonth()]}`}
+              amount={formatINR(total(day.rows))}
+            />
+            {day.rows.map(expenseRow)}
+          </Sheet>
+        ))}
+
+        {nudge && (
+          <Sheet style={[styles.nudge, { borderLeftColor: tokens.accent }]}>
+            <View style={ui.between}>
+              <Txt strong style={ui.flex}>{nudge.title}</Txt>
+              <IconButton
+                name="volume-2"
+                label={`Play: ${nudge.title}`}
+                onPress={() => {
+                  speakWithSarvamNative(nudge.message_localized || nudge.message, user.preferred_language, user.persona).catch(
+                    (e) => setError((e as Error).message)
+                  );
+                }}
+              />
+            </View>
+            <Txt variant="caption" tone="ink2">{nudge.message_localized || nudge.message}</Txt>
+            <View style={ui.row}>
+              {nudge.potential_savings_inr > 0 && (
+                <Link label={`Save ${formatINR(nudge.potential_savings_inr)} with this`} onPress={() => handleClaimNudge(nudge)} />
+              )}
+              <Link
+                label={t("btn_worth_it")}
+                onPress={async () => {
+                  try {
+                    await mobileApi.actNudge(nudge.id, "dismissed");
                     await onRefresh();
-                  }}
-                >
-                  <Text style={styles.chipBtnText}>{t("btn_worth_it")}</Text>
-                </TouchableOpacity>
-              </View>
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              />
             </View>
-          ))}
-        </View>
-      )}
+          </Sheet>
+        )}
 
-      {/* Goal Jars */}
-      {dashboard && dashboard.goal_jars.length > 0 && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t("goal_jars")}</Text>
-          {dashboard.goal_jars.map((jar) => (
-            <View key={jar.id} style={{ gap: 4 }}>
-              <View style={styles.headerRow}>
-                <Text style={styles.jarTitle}>{jar.title}</Text>
-                <Text style={styles.jarPct}>
-                  {formatINR(jar.current_saved)} / {formatINR(jar.target_amount)} ({jar.progress_pct}%)
-                </Text>
-              </View>
-              <View style={styles.jarTrack}>
-                <View style={[styles.jarFill, { width: `${jar.progress_pct}%` }]} />
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-    </ScrollView>
+        {dashboard && dashboard.goal_jars.length > 0 && (
+          <Sheet flush>
+            <LedgerRow head title={t("goal_jars")} amount="Saved" />
+            {dashboard.goal_jars.map((jar) => (
+              <LedgerRow
+                key={jar.id}
+                title={jar.title}
+                meta={`${jar.progress_pct}% of ${formatINR(jar.target_amount)}`}
+                amount={formatINR(jar.current_saved)}
+              />
+            ))}
+          </Sheet>
+        )}
+
+        {budget && (
+          <Sheet flush>
+            <LedgerRow head title="This month" />
+            <LedgerRow title={t("convenience_tax")} amount={formatINR(budget.convenience_tax_month)} />
+            <LedgerRow title={t("impulse_spend")} amount={formatINR(budget.impulse_spend_month)} />
+            <LedgerRow title={t("real_saved")} amount={formatINR(dashboard?.total_claimed_savings || 0)} />
+          </Sheet>
+        )}
+      </Page>
+
+      <View style={[styles.footer, { backgroundColor: tokens.sheet, borderColor: tokens.rule }]}>
+        <HoldToSpeak recording={recording} busy={busy !== null} onStart={startVoice} onStop={stopVoice} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.canvas },
-  container: { padding: 16, gap: 14, paddingBottom: 30 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  greeting: { fontSize: 20, fontWeight: "800", color: COLORS.pine },
-  subPill: { fontSize: 12, color: COLORS.muted, fontWeight: "600", marginTop: 2 },
-  settingsChip: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12 },
-  settingsText: { fontSize: 12, fontWeight: "800", color: COLORS.pine },
-  offlineBanner: { backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#F59E0B", borderRadius: 16, padding: 12 },
-  offlineBannerText: { fontSize: 12, fontWeight: "800", color: "#92400E", textAlign: "center" },
-  // Jharokha Dusk hero: night-violet card, mono kicker, light serif amount, saffron progress.
-  heroCard: {
-    backgroundColor: HERO.base,
-    borderRadius: 22,
-    padding: 18,
-    gap: 8,
-    borderBottomWidth: 3,
-    borderBottomColor: PALETTE.saffron,
-    shadowColor: PALETTE.night,
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 6,
-  },
-  heroLabel: { ...TYPE.kicker, color: HERO.ink3 },
-  heroAmount: { ...TYPE.amountHero, color: HERO.ink },
-  heroSub: { fontFamily: FONTS.sans, color: HERO.ink2, fontSize: 12, fontWeight: WEIGHT.regular },
-  barTrack: { height: 6, borderRadius: 99, backgroundColor: HERO.track, overflow: "hidden", marginTop: 4 },
-  barFill: { height: "100%", borderRadius: 99 },
-  metricRow: { flexDirection: "row", gap: 8, marginTop: 8 },
-  metricBox: { flex: 1, backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, borderRadius: 14, padding: 10 },
-  metricLabel: { fontFamily: FONTS.sans, color: HERO.ink3, fontSize: 12, fontWeight: WEIGHT.regular },
-  metricValAmber: { ...TYPE.amountMono, color: HERO.accent, marginTop: 2 },
-  metricValRose: { ...TYPE.amountMono, color: HERO.ink, marginTop: 2 },
-  metricValGreen: { ...TYPE.amountMono, color: HERO.ink, marginTop: 2 },
-  card: { backgroundColor: COLORS.surface, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border, padding: 16, gap: 10 },
-  cardTitle: { fontSize: 14, fontWeight: "800", color: COLORS.pine },
-  sectionHeading: { fontSize: 14, fontWeight: "800", color: COLORS.pine },
-  captureRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  // Voice capture mic: round vermilion orb, rose while recording (matches the web btn-voice).
-  micBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: PALETTE.vermilion,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: PALETTE.vermilion,
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  micBtnRecording: { backgroundColor: PALETTE.rose, borderWidth: 3, borderColor: HERO.accent },
-  micIcon: { fontSize: 20 },
-  input: { flex: 1, backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
-  logBtn: { backgroundColor: COLORS.pine, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14 },
-  logBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
-  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chipBtn: { backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
-  chipBtnText: { fontSize: 11, fontWeight: "700", color: COLORS.text },
-  busyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  busyText: { fontSize: 12, fontWeight: "700", color: COLORS.emerald },
-  nudgeTitle: { flex: 1, fontSize: 14, fontWeight: "800", color: COLORS.text },
-  speakBtn: { backgroundColor: COLORS.pine, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  speakBtnText: { color: "#fff", fontSize: 11, fontWeight: "800" },
-  muted: { fontSize: 12, color: COLORS.muted, lineHeight: 18 },
-  claimBtn: { backgroundColor: COLORS.emerald, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12 },
-  claimBtnText: { color: "#fff", fontSize: 12, fontWeight: "800" },
-  jarTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
-  jarPct: { fontSize: 12, fontWeight: "800", color: COLORS.emerald },
-  jarTrack: { height: 8, borderRadius: 99, backgroundColor: COLORS.canvas, overflow: "hidden" },
-  jarFill: { height: "100%", backgroundColor: COLORS.emerald, borderRadius: 99 },
+  banner: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: SPACE[2], paddingHorizontal: SPACE[4] },
+  meter: { height: 6, borderRadius: RADIUS.sm, overflow: "hidden", marginVertical: SPACE[2] },
+  meterFill: { height: "100%" },
+  capture: { flexDirection: "row", gap: SPACE[2] },
+  heard: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE[4], gap: SPACE[2] },
+  bars: { flexDirection: "row", alignItems: "center", gap: SPACE[1], height: 32 },
+  bar: { width: 3 },
+  skeleton: { height: 64, justifyContent: "center", paddingHorizontal: SPACE[4], borderBottomWidth: StyleSheet.hairlineWidth },
+  skeletonLine: { height: 12, width: "60%", borderRadius: RADIUS.sm },
+  empty: { alignItems: "center", gap: SPACE[4], padding: SPACE[6] },
+  drawing: { width: 160, borderWidth: 1 },
+  drawingLine: { height: 24, borderBottomWidth: 1 },
+  drawingColumn: { position: "absolute", top: 0, bottom: 0, right: 40, width: 3, borderLeftWidth: 1, borderRightWidth: 1 },
+  nudge: { borderLeftWidth: 3 },
+  footer: { paddingHorizontal: SPACE[4], paddingVertical: SPACE[3], borderTopWidth: StyleSheet.hairlineWidth },
 });

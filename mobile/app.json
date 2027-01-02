@@ -6,9 +6,9 @@
     "orientation": "portrait",
     "scheme": "kanjoos",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#FAF7F2",
+    "backgroundColor": "#F3F5F8",
     "splash": {
-      "backgroundColor": "#122620"
+      "backgroundColor": "#F3F5F8"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,12 +18,18 @@
         "NSCameraUsageDescription": "Kanjoos-e-Azam uses your camera to scan UPI screenshots, Blinkit/Zepto bills, and kirana receipts via Sarvam Vision.",
         "NSPhotoLibraryUsageDescription": "Kanjoos-e-Azam accesses photos so you can upload GPay/PhonePe screenshots and invoices for instant extraction.",
         "NSLocationWhenInUseUsageDescription": "Kanjoos-e-Azam detects your city dynamically to compare Auto vs Metro and public transport savings."
+      },
+      "splash": {
+        "backgroundColor": "#F3F5F8",
+        "dark": {
+          "backgroundColor": "#101318"
+        }
       }
     },
     "android": {
       "package": "com.kanjooseazam.app",
       "adaptiveIcon": {
-        "backgroundColor": "#122620"
+        "backgroundColor": "#F3F5F8"
       },
       "permissions": [
         "RECORD_AUDIO",
@@ -31,7 +37,13 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS"
-      ]
+      ],
+      "splash": {
+        "backgroundColor": "#F3F5F8",
+        "dark": {
+          "backgroundColor": "#101318"
+        }
+      }
     },
     "plugins": [
       [
@@ -54,7 +66,8 @@
         }
       ],
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-font"
     ]
   }
 }

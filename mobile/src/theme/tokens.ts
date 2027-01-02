@@ -69,6 +69,9 @@ export const DARK: Tokens = {
   focus: "#8AB0FF",
 };
 
+/** Dimming layer behind the bottom sheet. */
+export const SCRIM = "rgba(11, 13, 17, 0.55)";
+
 export function tokensFor(mode: "light" | "dark"): Tokens {
   return mode === "dark" ? DARK : LIGHT;
 }
@@ -100,7 +103,38 @@ const WEIGHT_OF: Record<TypeRole, "400" | "500"> = { meta: "400", caption: "400"
  * (San Francisco, Roboto and the OS Indic fonts) on the same scale. FONT_FAMILY is filled by
  * App.tsx once the bundled files are ready, so styles read it lazily through typeFor().
  */
-export const FONT_FAMILY: { display?: string; body?: string; bodyMedium?: string; displayMedium?: string } = {};
+export const FONT_FAMILY: {
+  display?: string;
+  displayMedium?: string;
+  body?: string;
+  bodyMedium?: string;
+  devanagari?: string;
+  devanagariMedium?: string;
+} = {};
+
+const DEVANAGARI = ["hi", "mr", "ne", "kok", "mai", "doi", "brx", "sa"];
+
+function isLatin(lang: string) {
+  return !lang || lang.startsWith("en");
+}
+
+/** Bundled family for a language and weight, or undefined for the platform face. */
+function familyFor(lang: string, weight: "400" | "500", display = false): string | undefined {
+  if (isLatin(lang)) {
+    if (display && FONT_FAMILY.displayMedium) return FONT_FAMILY.displayMedium;
+    return weight === "500" ? FONT_FAMILY.bodyMedium : FONT_FAMILY.body;
+  }
+  if (DEVANAGARI.includes(lang.split("-")[0])) {
+    return weight === "500" ? FONT_FAMILY.devanagariMedium : FONT_FAMILY.devanagari;
+  }
+  return undefined;
+}
+
+/** Medium weight for one text. Android ignores fontWeight on custom families, so swap the file. */
+export function mediumFor(lang = "en-IN"): { fontWeight: "400" | "500"; fontFamily?: string } {
+  const family = familyFor(lang, "500");
+  return family ? { fontFamily: family, fontWeight: "400" } : { fontWeight: "500" };
+}
 
 function isTall(lang: string) {
   return lang.startsWith("ta") || lang.startsWith("ml");
@@ -108,19 +142,20 @@ function isTall(lang: string) {
 
 /** Type scale for a language: absolute line heights, computed per script. */
 export function typeFor(lang = "en-IN"): Record<TypeRole, TypeStyle> {
-  const latin = !lang || lang.startsWith("en");
+  const latin = isLatin(lang);
   const out = {} as Record<TypeRole, TypeStyle>;
   (Object.keys(SIZE) as TypeRole[]).forEach((role) => {
     let ratio = latin ? LINE_LATIN[role] : LINE_INDIC[role];
     if (!latin && role === "body" && isTall(lang)) ratio = 1.75;
     const weight = WEIGHT_OF[role];
-    const display = latin && (role === "sub" || role === "h2" || role === "title");
-    const family = display ? FONT_FAMILY.display : weight === "500" ? FONT_FAMILY.bodyMedium : FONT_FAMILY.body;
+    const display = role === "sub" || role === "h2" || role === "title";
+    const family = familyFor(lang, weight, display);
     out[role] = {
       fontSize: SIZE[role],
       lineHeight: Math.round(SIZE[role] * ratio),
-      fontWeight: weight,
-      ...(family && latin ? { fontFamily: family } : {}),
+      // A bundled file already carries its weight.
+      fontWeight: family ? "400" : weight,
+      ...(family ? { fontFamily: family } : {}),
     };
   });
   return out;
@@ -130,53 +165,3 @@ export const TYPE = typeFor("en-IN");
 
 /** Tabular figures for amounts (Noto Sans 500 once bundled). */
 export const TABULAR = { fontVariant: ["tabular-nums"] as ["tabular-nums"] };
-
-// ---------------------------------------------------------------------------------------------
-// Legacy Jharokha exports, kept only so screens that have not migrated yet still compile.
-// Removed in phase 5 of docs/ANTI_SLOP_REDESIGN_PLAN.md once every screen reads the tokens above.
-// ---------------------------------------------------------------------------------------------
-import { Platform } from "react-native";
-
-export const PALETTE = {
-  night: "#151638",
-  violet: "#3B2A5E",
-  rose: "#C85A76",
-  saffron: "#F2A541",
-  brass: "#D9A55B",
-  jade: "#1F9E7A",
-  vermilion: "#D9502F",
-  indigo: "#4B47A8",
-} as const;
-
-export const HERO = {
-  base: "#2B1F4C",
-  panel: "#120F24",
-  ink: "#FFF4E2",
-  ink2: "rgba(255, 244, 226, 0.8)",
-  ink3: "rgba(255, 231, 194, 0.72)",
-  accent: "#FFC98A",
-  glass: "rgba(255, 255, 255, 0.08)",
-  glassLine: "rgba(255, 231, 194, 0.2)",
-  track: "rgba(255, 255, 255, 0.16)",
-  fill: PALETTE.saffron,
-  fillOver: PALETTE.vermilion,
-  fillCaution: PALETTE.brass,
-  cream: "#FFF4E2",
-  creamInk: "#1E1B17",
-} as const;
-
-export const FONTS = {
-  serif: Platform.select({ ios: "Georgia", android: "serif", default: "serif" }) as string,
-  sans: Platform.select({ ios: "System", android: "sans-serif", default: "System" }) as string,
-  mono: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }) as string,
-} as const;
-
-export const WEIGHT = { light: "300", regular: "400", medium: "500" } as const;
-
-export const LEGACY_TYPE = {
-  kicker: { fontFamily: FONTS.mono, fontSize: 12, fontWeight: WEIGHT.regular },
-  amountHero: { fontFamily: FONTS.serif, fontSize: 40, fontWeight: WEIGHT.medium },
-  amountMono: { fontFamily: FONTS.mono, fontSize: 15, fontWeight: WEIGHT.medium },
-  body: { fontFamily: FONTS.sans, fontSize: 13, lineHeight: 20, fontWeight: WEIGHT.regular },
-  title: { fontFamily: FONTS.serif, fontSize: 18, fontWeight: WEIGHT.regular },
-} as const;

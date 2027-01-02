@@ -61,7 +61,7 @@ export async function scheduleDailyKanjoosReminders(
     if (next.morningEnabled) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: opts.morningTitle || "🌅 8:30 AM Munim-ji Spoken Briefing",
+          title: opts.morningTitle || "8:30 AM Munim-ji briefing",
           body: "Tap to hear your 15-second Daily Safe-to-Spend limit & smart saving targets!",
           data: { targetTab: "tools", tool: "coach", action: "morning_briefing" },
         },
@@ -76,7 +76,7 @@ export async function scheduleDailyKanjoosReminders(
     if (next.nightlyEnabled) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: opts.nightlyTitle || "🧾 9:30 PM Nightly Hisab-Kitab Triage",
+          title: opts.nightlyTitle || "9:30 PM nightly review",
           body: "60-second check: mark today's spends Worth It vs Impulse & earn +10 XP!",
           data: { targetTab: "buckets", action: "nightly_triage" },
         },
@@ -100,7 +100,7 @@ export async function triggerTestBriefingNotification(): Promise<void> {
   }
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: "🌅 Kanjoos-e-Azam Preview Alert",
+      title: "Kanjoos-e-Azam preview",
       body: "8:30 AM Spoken Briefing & 9:30 PM Hisab-Kitab reminders are active on this device!",
       data: { targetTab: "tools", tool: "coach" },
     },
@@ -124,7 +124,7 @@ export async function scheduleCoolOffCheckinNotification(
     const delaySec = Math.max(60, Math.round((unlockMs - Date.now()) / 1000));
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `🧊 24h Cool-Off Ready: ${itemName}`,
+        title: `Cool-off over: ${itemName}`,
         body: `Still want ${itemName} (₹${Math.round(amountInr)}) on ${merchant}? Skip it to drop ₹${Math.round(amountInr)} straight into your Goal Jar!`,
         data: { targetTab: "tools", tool: "cooloff", action: "cooloff_checkin" },
       },

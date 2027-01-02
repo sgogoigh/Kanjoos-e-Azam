@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
+import LedgerRow from "../components/LedgerRow";
+import { Button, Chips, Field, Heading, Link, Page, Sheet, Txt } from "../components/ui";
 import { mobileApi } from "../lib/api";
 import { playBase64AudioNative } from "../lib/audio";
-import { formatINR } from "../lib/format";
+import { formatINR, TRANSIT_PREFS } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { COLORS } from "../theme/colors";
 import type { UserProfile } from "../types/api";
 
 interface Props {
@@ -92,131 +93,64 @@ export default function TransitScreen({ user, onUserUpdated, onClaimed }: Props)
     alighting_station?: string;
   } | undefined;
 
+  function chooseCity(next: string) {
+    setCity(next);
+    const p = PRESETS[next];
+    if (p) {
+      setOrigin(p.origin);
+      setDest(p.dest);
+      setAutoFare(p.auto);
+    }
+  }
+
+  const saved = Number(result?.money_saved_inr || 0);
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.title}>{t("transit_title")}</Text>
-          <TouchableOpacity style={styles.gpsBtn} onPress={detectGPS}>
-            <Text style={styles.gpsText}>📍 {t("transit_detect_gps")}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.row}>
-          {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad", "Pune"].map((c) => (
-            <TouchableOpacity
-              key={c}
-              style={[styles.chip, city === c && styles.chipActive]}
-              onPress={() => {
-                setCity(c);
-                const p = PRESETS[c];
-                if (p) {
-                  setOrigin(p.origin);
-                  setDest(p.dest);
-                  setAutoFare(p.auto);
-                }
-              }}
-            >
-              <Text style={[styles.chipText, city === c && { color: "#fff" }]}>{c}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.label}>{t("transit_pref_label")}:</Text>
-        <View style={styles.row}>
-          {(["smart_tradeoff", "always_suggest", "metro_only", "comfort_first"] as const).map((pref) => (
-            <TouchableOpacity
-              key={pref}
-              style={[styles.chip, user.transit_preference === pref && styles.chipEmerald]}
-              onPress={() => changePref(pref)}
-            >
-              <Text style={[styles.chipText, user.transit_preference === pref && { color: "#fff" }]}>
-                {pref.replace("_", " ")}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <TextInput value={origin} onChangeText={setOrigin} placeholder="Origin landmark" style={styles.input} />
-        <TextInput value={dest} onChangeText={setDest} placeholder="Destination landmark" style={styles.input} />
-        <TextInput keyboardType="numeric" value={autoFare} onChangeText={setAutoFare} placeholder="Auto/Cab Fare ₹" style={styles.input} />
-
-        <TouchableOpacity style={styles.pineBtn} onPress={() => analyze(false)} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.whiteText}>Analyze Trade-Off</Text>}
-        </TouchableOpacity>
-      </View>
+    <Page>
+      <Heading>{t("transit_title")}</Heading>
+      <Sheet>
+        <Chips options={Object.keys(PRESETS).map((c) => ({ id: c, label: c }))} value={city} onChange={chooseCity} />
+        <Link label={t("transit_detect_gps")} onPress={detectGPS} />
+        <Txt variant="caption" tone="ink3">{t("transit_pref_label")}</Txt>
+        <Chips options={TRANSIT_PREFS} value={user.transit_preference} onChange={changePref} />
+        <Field value={origin} onChangeText={setOrigin} placeholder="From" />
+        <Field value={dest} onChangeText={setDest} placeholder="To" />
+        <Field keyboardType="numeric" value={autoFare} onChangeText={setAutoFare} placeholder="Auto or cab fare in ₹" />
+        <Button primary label={t("transit_compare")} onPress={() => analyze(false)} loading={loading} />
+      </Sheet>
 
       {result && autoOpt && transitOpt && (
-        <View style={styles.verdictCard}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.badge}>
-              {result.verdict === "transit_wins" ? "🚇 TRANSIT WINS" : "🛺 HONEST CALL"} · {String(result.city)}
-            </Text>
-            <TouchableOpacity style={styles.voiceBtn} onPress={() => analyze(true)}>
-              <Text style={styles.whiteText}>🔊 Hear</Text>
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.headline}>{String(result.headline)}</Text>
-          <View style={styles.compareRow}>
-            <View style={styles.box}>
-              <Text style={styles.boxLabel}>Auto / Cab</Text>
-              <Text style={styles.boxVal}>{formatINR(autoOpt.fare_inr)}</Text>
-              <Text style={styles.boxSub}>{autoOpt.duration_mins} mins</Text>
-            </View>
-            <View style={[styles.box, { borderColor: "#10B981", borderWidth: 1.5 }]}>
-              <Text style={styles.boxLabel}>{transitOpt.mode}</Text>
-              <Text style={[styles.boxVal, { color: "#6EE7B7" }]}>{formatINR(transitOpt.fare_inr)}</Text>
-              <Text style={styles.boxSub}>{transitOpt.duration_mins} mins</Text>
-            </View>
-          </View>
-          {transitOpt.lines_used && (
-            <Text style={styles.boxSub}>Route: {transitOpt.lines_used.join(" → ")}</Text>
-          )}
-          {Number(result.money_saved_inr || 0) > 0 && (
-            <TouchableOpacity
-              style={styles.claimBtn}
-              onPress={async () => {
-                const saved = Number(result.money_saved_inr);
-                await mobileApi.claimSavings(saved, `Took ${transitOpt.mode} (${origin} -> ${dest})`);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                Alert.alert("Claimed!", `Added ${formatINR(saved)} into your Goal Jar!`);
-                await onClaimed();
-              }}
+        <>
+          <Heading>{String(result.headline)}</Heading>
+          <Sheet flush>
+            <LedgerRow head title={String(result.city)} amount="Fare" />
+            <LedgerRow title="Auto or cab" meta={`${autoOpt.duration_mins} min`} amount={formatINR(autoOpt.fare_inr)} />
+            <LedgerRow
+              title={transitOpt.mode}
+              meta={`${transitOpt.duration_mins} min${saved > 0 ? `, saves ${formatINR(saved)}` : ""}`}
+              amount={formatINR(transitOpt.fare_inr)}
             >
-              <Text style={styles.whiteText}>I Took {transitOpt.mode} — Claim {formatINR(Number(result.money_saved_inr))}!</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+              {transitOpt.lines_used && (
+                <Txt variant="caption" tone="ink3">{transitOpt.lines_used.join(" → ")}</Txt>
+              )}
+            </LedgerRow>
+          </Sheet>
+          <Sheet>
+            <Link label="Hear this advice" onPress={() => analyze(true)} />
+            {saved > 0 && (
+              <Button
+                label={`I took ${transitOpt.mode}, save ${formatINR(saved)}`}
+                onPress={async () => {
+                  await mobileApi.claimSavings(saved, `Took ${transitOpt.mode} (${origin} -> ${dest})`);
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  Alert.alert("Saved", `${formatINR(saved)} added to your goal.`);
+                  await onClaimed();
+                }}
+              />
+            )}
+          </Sheet>
+        </>
       )}
-    </ScrollView>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.canvas },
-  container: { padding: 16, gap: 12, paddingBottom: 30 },
-  card: { backgroundColor: COLORS.surface, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border, padding: 16, gap: 10 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { fontSize: 15, fontWeight: "800", color: COLORS.pine },
-  label: { fontSize: 12, fontWeight: "700", color: COLORS.muted },
-  gpsBtn: { backgroundColor: COLORS.emeraldSoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  gpsText: { color: COLORS.emerald, fontSize: 11, fontWeight: "800" },
-  chip: { backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99 },
-  chipActive: { backgroundColor: COLORS.pine, borderColor: COLORS.pine },
-  chipEmerald: { backgroundColor: COLORS.emerald, borderColor: COLORS.emerald },
-  chipText: { fontSize: 11, fontWeight: "700", color: COLORS.text },
-  input: { backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, padding: 11, fontSize: 13 },
-  pineBtn: { backgroundColor: COLORS.pine, paddingVertical: 13, borderRadius: 14, alignItems: "center" },
-  whiteText: { color: "#fff", fontSize: 12, fontWeight: "800" },
-  verdictCard: { backgroundColor: COLORS.pine, borderRadius: 22, padding: 16, gap: 10 },
-  badge: { color: "#FBBF24", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  voiceBtn: { backgroundColor: "rgba(255,255,255,0.16)", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-  headline: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  compareRow: { flexDirection: "row", gap: 10 },
-  box: { flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 12 },
-  boxLabel: { color: "#D1FAE5", fontSize: 11, fontWeight: "700" },
-  boxVal: { color: "#fff", fontSize: 22, fontWeight: "800", marginTop: 2 },
-  boxSub: { color: "#D1FAE5", fontSize: 11, marginTop: 2 },
-  claimBtn: { backgroundColor: COLORS.saffron, paddingVertical: 12, borderRadius: 14, alignItems: "center" },
-});

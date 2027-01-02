@@ -1,22 +1,13 @@
 import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Switch, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
+import { Button, Chips, Field, Link, Page, Sheet, Txt, ui, useUi } from "../components/ui";
 import { getApiBase, mobileApi, setApiBase, setToken } from "../lib/api";
 import { speakWithSarvamNative } from "../lib/audio";
-import { formatINR } from "../lib/format";
-import { COLORS } from "../theme/colors";
+import { formatINR, TRANSIT_PREFS } from "../lib/format";
+import { RADIUS, SPACE } from "../theme/tokens";
 import type { PersonaOption, SarvamLanguage, UserProfile } from "../types/api";
 
 interface Props {
@@ -26,6 +17,7 @@ interface Props {
 }
 
 export default function AuthOnboardingScreen({ user, onAuthenticated, onComplete }: Props) {
+  const { tokens } = useUi();
   const [step, setStep] = useState<number>(user ? 1 : 0);
   const [backendUrl, setBackendUrl] = useState(getApiBase());
   const [languages, setLanguages] = useState<SarvamLanguage[]>([]);
@@ -149,181 +141,128 @@ export default function AuthOnboardingScreen({ user, onAuthenticated, onComplete
 
   const dailyPreview = Math.max(0, Math.round(((Number(income) || 0) - (Number(bills) || 0) - (Number(savings) || 0)) / 30));
 
+  const switchColors = { true: tokens.accent, false: tokens.edge };
+  const choice = (selected: boolean) => [
+    styles.choice,
+    { borderColor: selected ? tokens.accent : tokens.rule, backgroundColor: selected ? tokens.accentWash : tokens.sheet },
+  ];
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      <View style={styles.heroBanner}>
-        <Text style={styles.heroBadge}>100% SARVAM AI · MOBILE APP</Text>
-        <Text style={styles.heroTitle}>₹ Kanjoos-e-Azam</Text>
-        <Text style={styles.heroSub}>22 Indian Languages · Voice Expenses · Metro Trade-Offs · Zomato/Swiggy MCP</Text>
+    <Page>
+      <View style={ui.inset}>
+        <Txt variant="title" accessibilityRole="header">Kanjoos-e-Azam</Txt>
+        <Txt tone="ink2">Say what you spent. See where to save.</Txt>
       </View>
 
       {step === 0 && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Sign In & Connect Backend</Text>
-          <Text style={styles.muted}>
-            Point to your FastAPI server LAN IP when testing on a real phone via Expo Go (e.g. http://192.168.x.x:8000).
-          </Text>
-          <TextInput
-            value={backendUrl}
-            onChangeText={setBackendUrl}
-            autoCapitalize="none"
-            style={styles.input}
-            placeholder="http://10.0.2.2:8000"
-          />
-          <TouchableOpacity style={styles.primaryBtn} onPress={handleDemoSignIn} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Instant Demo Sign-In</Text>}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.outlineBtn} onPress={handleGoogleLogin}>
-            <Text style={styles.outlineBtnText}>Sign in with Google (Live OAuth)</Text>
-          </TouchableOpacity>
-        </View>
+        <Sheet>
+          <Txt variant="sub">Sign in</Txt>
+          <Txt variant="caption" tone="ink3">
+            Server address. On a real phone use your computer's network address, for example http://192.168.1.5:8000.
+          </Txt>
+          <Field value={backendUrl} onChangeText={setBackendUrl} autoCapitalize="none" placeholder="http://10.0.2.2:8000" />
+          <Button primary label="Try the demo" onPress={handleDemoSignIn} loading={loading} />
+          <Button label="Sign in with Google" onPress={handleGoogleLogin} />
+        </Sheet>
       )}
 
       {step === 1 && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>1. Pick Your Language (22 Indian + English)</Text>
-          <Text style={styles.muted}>Full Sarvam Saaras V4 speech & Bulbul regional voices.</Text>
-          <View style={styles.chipGrid}>
+        <Sheet>
+          <Txt variant="sub">1. Pick your language.</Txt>
+          <View style={ui.wrap}>
             {languages.map((l) => (
-              <TouchableOpacity
+              <Pressable
                 key={l.code}
+                accessibilityRole="button"
+                accessibilityState={{ selected: preferredLanguage === l.code }}
                 onPress={() => setPreferredLanguage(l.code)}
-                style={[styles.langChip, preferredLanguage === l.code && styles.langChipActive]}
+                style={[choice(preferredLanguage === l.code), styles.language]}
               >
-                <Text style={[styles.langNative, preferredLanguage === l.code && { color: COLORS.emerald }]}>{l.native}</Text>
-                <Text style={styles.langEn}>{l.name}{l.tts ? " 🔊" : ""}</Text>
-              </TouchableOpacity>
+                <Txt>{l.native}</Txt>
+                <Txt variant="meta" tone="ink3">
+                  {l.name}
+                  {l.tts ? ", with voice" : ""}
+                </Txt>
+              </Pressable>
             ))}
           </View>
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.boldLabel}>Code-Mix Mode (Tanglish / Kanglish / Benglish / Hinglish)</Text>
-              <Text style={styles.muted}>Mix app names like Blinkit, Zomato & Auto naturally</Text>
+          <View style={ui.between}>
+            <View style={ui.flex}>
+              <Txt>Mix English words in</Txt>
+              <Txt variant="caption" tone="ink3">Say app names like Blinkit, Zomato and Auto naturally.</Txt>
             </View>
-            <Switch value={speechStyle === "codemix"} onValueChange={(v) => setSpeechStyle(v ? "codemix" : "native")} />
+            <Switch
+              accessibilityLabel="Mix English words in"
+              value={speechStyle === "codemix"}
+              onValueChange={(v) => setSpeechStyle(v ? "codemix" : "native")}
+              trackColor={switchColors}
+            />
           </View>
-          <TouchableOpacity style={styles.pineBtn} onPress={() => setStep(2)}>
-            <Text style={styles.primaryBtnText}>Next: Voice Coach Persona →</Text>
-          </TouchableOpacity>
-        </View>
+          <Button primary label="Next: coach voice" onPress={() => setStep(2)} />
+        </Sheet>
       )}
 
       {step === 2 && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>2. Choose Your Coach Voice</Text>
+        <Sheet>
+          <Txt variant="sub">2. Choose your coach's voice.</Txt>
           {personas.map((p) => (
-            <TouchableOpacity
-              key={p.id}
-              onPress={() => setPersona(p.id)}
-              style={[styles.personaCard, persona === p.id && styles.personaCardActive]}
-            >
-              <View style={styles.rowBetween}>
-                <Text style={styles.boldLabel}>{p.label}</Text>
-                <TouchableOpacity style={styles.smallBtn} onPress={() => handlePreviewVoice(p)}>
-                  <Text style={styles.smallBtnText}>{playingId === p.id ? "Playing..." : "🔊 Hear"}</Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.muted}>{p.tagline}</Text>
-              <Text style={styles.quote}>
-                &ldquo;{p.samples?.[preferredLanguage] || p.sample_en}&rdquo;
-              </Text>
-            </TouchableOpacity>
+            <View key={p.id} style={choice(persona === p.id)}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: persona === p.id }}
+                onPress={() => setPersona(p.id)}
+              >
+                <Txt strong>{p.label}</Txt>
+                <Txt variant="caption" tone="ink2">{p.tagline}</Txt>
+                <Txt variant="caption" tone="ink3">“{p.samples?.[preferredLanguage] || p.sample_en}”</Txt>
+              </Pressable>
+              <Link label={playingId === p.id ? "Playing" : "Hear it"} onPress={() => handlePreviewVoice(p)} />
+            </View>
           ))}
-          <TouchableOpacity style={styles.pineBtn} onPress={() => setStep(3)}>
-            <Text style={styles.primaryBtnText}>Next: Daily Budget & City →</Text>
-          </TouchableOpacity>
-        </View>
+          <Button primary label="Next: budget and city" onPress={() => setStep(3)} />
+        </Sheet>
       )}
 
       {step === 3 && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>3. Daily Safe-to-Spend & City Transit</Text>
-          <Text style={styles.fieldLabel}>Monthly Income (₹)</Text>
-          <TextInput keyboardType="numeric" value={income} onChangeText={setIncome} style={styles.input} />
-          <Text style={styles.fieldLabel}>Fixed Bills & Rent (₹)</Text>
-          <TextInput keyboardType="numeric" value={bills} onChangeText={setBills} style={styles.input} />
-          <Text style={styles.fieldLabel}>Monthly Savings Goal (₹)</Text>
-          <TextInput keyboardType="numeric" value={savings} onChangeText={setSavings} style={styles.input} />
+        <Sheet>
+          <Txt variant="sub">3. Set your budget and city.</Txt>
+          <Txt variant="caption" tone="ink3">Monthly income (₹)</Txt>
+          <Field accessibilityLabel="Monthly income" keyboardType="numeric" value={income} onChangeText={setIncome} />
+          <Txt variant="caption" tone="ink3">Rent and fixed bills (₹)</Txt>
+          <Field accessibilityLabel="Rent and fixed bills" keyboardType="numeric" value={bills} onChangeText={setBills} />
+          <Txt variant="caption" tone="ink3">Monthly savings goal (₹)</Txt>
+          <Field accessibilityLabel="Monthly savings goal" keyboardType="numeric" value={savings} onChangeText={setSavings} />
 
-          <View style={styles.previewBox}>
-            <Text style={styles.previewLabel}>DAILY SAFE-TO-SPEND</Text>
-            <Text style={styles.previewAmt}>{formatINR(dailyPreview)} / day</Text>
-          </View>
+          <Txt variant="caption" tone="ink3">You can spend each day</Txt>
+          <Txt variant="title">{formatINR(dailyPreview)}</Txt>
 
-          <View style={styles.rowBetween}>
-            <Text style={styles.boldLabel}>Your City: {city}</Text>
-            <TouchableOpacity style={styles.smallBtn} onPress={handleDetectGPSCity} disabled={detecting}>
-              <Text style={styles.smallBtnText}>{detecting ? "Locating..." : "📍 Detect GPS"}</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.chipGrid}>
-            {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad", "Pune", "Chennai", "Kolkata"].map((c) => (
-              <TouchableOpacity key={c} onPress={() => setCity(c)} style={[styles.cityChip, city === c && styles.cityChipActive]}>
-                <Text style={[styles.cityChipText, city === c && { color: "#fff" }]}>{c}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Txt>Your city: {city}</Txt>
+          <Link label={detecting ? "Locating" : "Detect from GPS"} onPress={() => { if (!detecting) handleDetectGPSCity(); }} />
+          <Chips
+            options={["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad", "Pune", "Chennai", "Kolkata"].map((c) => ({ id: c, label: c }))}
+            value={city}
+            onChange={setCity}
+          />
 
-          <View style={styles.rowBetween}>
-            <Text style={styles.boldLabel}>Prefer Metro / Public Transit to save ₹?</Text>
-            <Switch value={preferTransit} onValueChange={setPreferTransit} />
+          <View style={ui.between}>
+            <Txt style={ui.flex}>Prefer public transport?</Txt>
+            <Switch
+              accessibilityLabel="Prefer public transport"
+              value={preferTransit}
+              onValueChange={setPreferTransit}
+              trackColor={switchColors}
+            />
           </View>
-          <View style={styles.chipGrid}>
-            {(["smart_tradeoff", "always_suggest", "metro_only", "comfort_first"] as const).map((tp) => (
-              <TouchableOpacity
-                key={tp}
-                onPress={() => setTransitPref(tp)}
-                style={[styles.cityChip, transitPref === tp && styles.cityChipActive]}
-              >
-                <Text style={[styles.cityChipText, transitPref === tp && { color: "#fff" }]}>
-                  {tp.replace("_", " ")}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Chips options={TRANSIT_PREFS} value={transitPref} onChange={setTransitPref} />
 
-          <TouchableOpacity style={styles.primaryBtn} onPress={finishOnboarding} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Launch Kanjoos-e-Azam</Text>}
-          </TouchableOpacity>
-        </View>
+          <Button primary label="Open my ledger" onPress={finishOnboarding} loading={loading} />
+        </Sheet>
       )}
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.canvas },
-  container: { padding: 16, gap: 16, paddingBottom: 40 },
-  heroBanner: { backgroundColor: COLORS.pine, borderRadius: 24, padding: 20 },
-  heroBadge: { color: "#6EE7B7", fontSize: 11, fontWeight: "800", letterSpacing: 1 },
-  heroTitle: { color: "#fff", fontSize: 26, fontWeight: "800", marginTop: 4 },
-  heroSub: { color: "#D1FAE5", fontSize: 12, marginTop: 6 },
-  card: { backgroundColor: COLORS.surface, borderRadius: 24, borderWidth: 1, borderColor: COLORS.border, padding: 18, gap: 12 },
-  sectionTitle: { fontSize: 17, fontWeight: "800", color: COLORS.pine },
-  muted: { fontSize: 12, color: COLORS.muted },
-  fieldLabel: { fontSize: 12, fontWeight: "700", color: COLORS.muted, marginBottom: -6 },
-  boldLabel: { fontSize: 13, fontWeight: "800", color: COLORS.text },
-  input: { backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, padding: 12, fontSize: 14, fontWeight: "600" },
-  primaryBtn: { backgroundColor: COLORS.saffron, borderRadius: 16, paddingVertical: 14, alignItems: "center" },
-  pineBtn: { backgroundColor: COLORS.pine, borderRadius: 16, paddingVertical: 14, alignItems: "center" },
-  primaryBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
-  outlineBtn: { borderWidth: 1.5, borderColor: COLORS.border, borderRadius: 16, paddingVertical: 13, alignItems: "center" },
-  outlineBtnText: { color: COLORS.text, fontWeight: "800", fontSize: 14 },
-  chipGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  langChip: { width: "47%", borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, padding: 10, backgroundColor: COLORS.canvas },
-  langChipActive: { borderColor: COLORS.emerald, backgroundColor: COLORS.emeraldSoft },
-  langNative: { fontSize: 14, fontWeight: "800", color: COLORS.text },
-  langEn: { fontSize: 11, color: COLORS.muted },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  personaCard: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 12, gap: 6 },
-  personaCardActive: { borderColor: COLORS.saffron, backgroundColor: COLORS.saffronSoft },
-  quote: { fontSize: 12, fontStyle: "italic", color: COLORS.pine, marginTop: 4 },
-  smallBtn: { backgroundColor: COLORS.pine, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  smallBtnText: { color: "#fff", fontSize: 11, fontWeight: "800" },
-  previewBox: { backgroundColor: COLORS.pine, borderRadius: 16, padding: 14 },
-  previewLabel: { color: "#6EE7B7", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
-  previewAmt: { color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 2 },
-  cityChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.canvas },
-  cityChipActive: { backgroundColor: COLORS.pine, borderColor: COLORS.pine },
-  cityChipText: { fontSize: 12, fontWeight: "700", color: COLORS.text },
+  language: { width: "47%" },
+  choice: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE[3] },
 });

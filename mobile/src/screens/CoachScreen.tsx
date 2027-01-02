@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { Button, Field, IconButton, Link, Txt, ui, useUi } from "../components/ui";
 import { getApiBase, getToken, mobileApi } from "../lib/api";
 import { playBase64AudioNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
-import { FONTS, HERO, LEGACY_TYPE as TYPE, PALETTE, WEIGHT } from "../theme/tokens";
+import { RADIUS, SPACE } from "../theme/tokens";
 import type { UserProfile } from "../types/api";
 
 interface Turn {
@@ -18,13 +19,15 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
   const [turns, setTurns] = useState<Turn[]>([
     {
       role: "coach",
-      text: `${t("greeting_namaste")} ${user.name}! Ask me anything about your ${t("daily_safe_to_spend")}, quick-commerce leaks, or Metro trade-offs in ${user.preferred_language}.`,
+      text: `${t("greeting_namaste")} ${user.name}. Ask me what is left to spend today, what quick delivery cost you, or whether the metro beats an auto.`,
     },
   ]);
   const [input, setInput] = useState("");
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [callActive, setCallActive] = useState(false);
+  const [call, setCall] = useState<"idle" | "calling" | "on" | "ended" | "failed">("idle");
+  const callActive = call === "on";
+  const { tokens } = useUi();
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -34,13 +37,13 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
   }, []);
 
   async function toggleLiveCall() {
-    if (callActive) {
+    if (call === "calling" || callActive) {
       try {
         wsRef.current?.send(JSON.stringify({ type: "end" }));
         wsRef.current?.close();
       } catch {}
       wsRef.current = null;
-      setCallActive(false);
+      setCall("ended");
       return;
     }
     const token = getToken();
@@ -53,23 +56,24 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
       return;
     }
     const wsUrl = `${getApiBase().replace(/^http/, "ws")}/api/sarvam/ws/call-munimji?ticket=${encodeURIComponent(ticket)}&language_code=${encodeURIComponent(user.preferred_language)}`;
+    setCall("calling");
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
     ws.onopen = () => {
-      setCallActive(true);
+      setCall("on");
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(String(ev.data));
         if (msg.event === "coach.text") {
-          setTurns((p) => [...p, { role: "coach", text: `📞 ${msg.text}` }]);
+          setTurns((p) => [...p, { role: "coach", text: `${msg.text}` }]);
         } else if (msg.event === "coach.audio" && msg.audio_base64) {
           playBase64AudioNative(msg.audio_base64, "audio/mpeg").catch(() => {});
         }
       } catch {}
     };
-    ws.onclose = () => setCallActive(false);
+    ws.onclose = () => setCall((prev) => (prev === "calling" ? "failed" : "ended"));
   }
 
   async function sendText(q?: string) {
@@ -77,7 +81,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     if (!msg || busy) return;
     setInput("");
     if (callActive && wsRef.current?.readyState === 1) {
-      setTurns((p) => [...p, { role: "user", text: `📞 ${msg}` }]);
+      setTurns((p) => [...p, { role: "user", text: `${msg}` }]);
       wsRef.current.send(JSON.stringify({ type: "text_turn", text: msg }));
       return;
     }
@@ -105,7 +109,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
         const res = await mobileApi.coachVoice(uri, user.preferred_language);
         setTurns((p) => [
           ...p,
-          { role: "user", text: `🎙️ ${res.transcript}` },
+          { role: "user", text: `${res.transcript}` },
           { role: "coach", text: res.reply, audio: res.audio },
         ]);
         if (res.audio?.audio_base64) {
@@ -131,7 +135,7 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     setBusy(true);
     try {
       const res = await mobileApi.morningBriefing();
-      setTurns((p) => [...p, { role: "coach", text: `🌅 ${res.reply}`, audio: res.audio }]);
+      setTurns((p) => [...p, { role: "coach", text: `${res.reply}`, audio: res.audio }]);
       if (res.audio?.audio_base64) {
         await playBase64AudioNative(res.audio.audio_base64, res.audio.mime_type);
       }
@@ -140,79 +144,62 @@ export default function CoachScreen({ user }: { user: UserProfile }) {
     }
   }
 
+  const callLabel = {
+    idle: "",
+    calling: "Calling",
+    on: "On call",
+    ended: "Call ended",
+    failed: "Couldn't connect. Try again.",
+  }[call];
+  const ending = call === "calling" || call === "on";
+
   return (
-    <View style={styles.screen}>
-      <View style={styles.banner}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{t("coach_title")}</Text>
-          <Text style={styles.sub}>{user.preferred_language} · {user.persona} · Sarvam Streaming</Text>
+    <View style={[ui.flex, { backgroundColor: tokens.paper }]}>
+      <View style={[styles.bar, { backgroundColor: tokens.sheet, borderColor: tokens.rule }]}>
+        <Txt variant="sub">{t("coach_title")}</Txt>
+        <View style={ui.row}>
+          <Button primary={!ending} label={ending ? "End call" : t("coach_live_call")} onPress={toggleLiveCall} />
+          <Link label={t("coach_briefing")} onPress={() => { if (!busy) playMorningBriefing(); }} />
         </View>
-        <TouchableOpacity
-          style={[styles.callBtn, callActive && { backgroundColor: PALETTE.vermilion }]}
-          onPress={toggleLiveCall}
-        >
-          <Text style={styles.callText}>{callActive ? "📵 End" : "📞 Live"}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.briefBtn} onPress={playMorningBriefing} disabled={busy}>
-          <Text style={styles.briefText}>🌅 {t("coach_briefing").split(" ")[0]}</Text>
-        </TouchableOpacity>
+        {callLabel ? (
+          <Txt variant="caption" tone="ink2" accessibilityLiveRegion="polite">
+            {callLabel}
+          </Txt>
+        ) : null}
       </View>
 
-      <ScrollView style={styles.chat} contentContainerStyle={{ padding: 14, gap: 10 }}>
-        {turns.map((t, i) => (
-          <View key={i} style={[styles.bubble, t.role === "user" ? styles.userBubble : styles.coachBubble]}>
-            <Text style={[styles.bubbleText, t.role === "user" && { color: HERO.creamInk }]}>{t.text}</Text>
-            {t.audio?.audio_base64 && (
-              <TouchableOpacity
-                style={styles.replayBtn}
-                onPress={() => playBase64AudioNative(t.audio!.audio_base64, t.audio!.mime_type)}
-              >
-                <Text style={styles.replayText}>🔊 Replay Voice</Text>
-              </TouchableOpacity>
+      <ScrollView style={ui.flex} contentContainerStyle={styles.chat}>
+        {turns.map((turn, i) => (
+          <View
+            key={i}
+            style={[
+              styles.turn,
+              turn.role === "user"
+                ? { alignSelf: "flex-end", backgroundColor: tokens.accentWash, borderColor: tokens.accentWash }
+                : { alignSelf: "flex-start", backgroundColor: tokens.sheet, borderColor: tokens.rule },
+            ]}
+          >
+            <Txt>{turn.text}</Txt>
+            {turn.audio?.audio_base64 && (
+              <Link label="Replay voice" onPress={() => playBase64AudioNative(turn.audio!.audio_base64, turn.audio!.mime_type)} />
             )}
           </View>
         ))}
-        {busy && <ActivityIndicator color={HERO.accent} />}
+        {busy && <ActivityIndicator color={tokens.accent} />}
       </ScrollView>
 
-      <View style={styles.inputBar}>
-        <TouchableOpacity style={[styles.micBtn, recording && { backgroundColor: PALETTE.rose, borderWidth: 3, borderColor: HERO.accent }]} onPress={toggleMic}>
-          <Text style={{ fontSize: 18 }}>{recording ? "⏹" : "🎙️"}</Text>
-        </TouchableOpacity>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder={`Ask in ${user.preferred_language}...`}
-          placeholderTextColor={HERO.ink3}
-          style={styles.input}
-        />
-        <TouchableOpacity style={styles.sendBtn} onPress={() => sendText()} disabled={busy}>
-          <Text style={{ color: HERO.creamInk, fontWeight: WEIGHT.medium, fontSize: 13, fontFamily: FONTS.sans }}>Ask</Text>
-        </TouchableOpacity>
+      <View style={[styles.input, { backgroundColor: tokens.sheet, borderColor: tokens.rule }]}>
+        <IconButton name={recording ? "square" : "mic"} label={recording ? "Stop recording" : "Speak"} active={recording} onPress={toggleMic} />
+        <Field value={input} onChangeText={setInput} placeholder={`Ask in ${user.preferred_language}`} onSubmitEditing={() => sendText()} style={ui.flex} />
+        <Button label="Ask" onPress={() => sendText()} disabled={busy} />
       </View>
     </View>
   );
 }
 
-// Munim-ji voice screen on the Jharokha Dusk night panel (mirrors the web dusk-panel).
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: HERO.panel },
-  banner: { backgroundColor: HERO.base, padding: 16, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderColor: HERO.glassLine },
-  title: { ...TYPE.title, color: HERO.ink },
-  sub: { ...TYPE.kicker, color: HERO.ink3, marginTop: 4 },
-  briefBtn: { backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  briefText: { color: HERO.ink, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
-  callBtn: { backgroundColor: HERO.cream, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  callText: { color: HERO.creamInk, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
-  chat: { flex: 1 },
-  bubble: { maxWidth: "85%", borderRadius: 18, padding: 12 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: HERO.cream },
-  coachBubble: { alignSelf: "flex-start", backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine },
-  bubbleText: { ...TYPE.body, color: HERO.ink, lineHeight: 21 },
-  replayBtn: { marginTop: 8, alignSelf: "flex-start" },
-  replayText: { color: HERO.accent, fontSize: 12, fontWeight: WEIGHT.medium, fontFamily: FONTS.sans },
-  inputBar: { flexDirection: "row", gap: 8, padding: 12, backgroundColor: HERO.base, borderTopWidth: 1, borderColor: HERO.glassLine, alignItems: "center" },
-  micBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: PALETTE.vermilion, alignItems: "center", justifyContent: "center" },
-  input: { flex: 1, backgroundColor: HERO.glass, borderWidth: 1, borderColor: HERO.glassLine, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: HERO.ink, fontFamily: FONTS.sans },
-  sendBtn: { backgroundColor: HERO.cream, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14 },
+  bar: { padding: SPACE[4], gap: SPACE[2], borderBottomWidth: StyleSheet.hairlineWidth },
+  chat: { padding: SPACE[4], gap: SPACE[2] },
+  turn: { maxWidth: "85%", borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE[3] },
+  input: { flexDirection: "row", gap: SPACE[2], padding: SPACE[3], borderTopWidth: StyleSheet.hairlineWidth },
 });

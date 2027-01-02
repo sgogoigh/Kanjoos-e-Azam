@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { DARK_COLORS, LIGHT_COLORS, type ThemePalette } from "../theme/colors";
 import { LIGHT, tokensFor, type Tokens } from "../theme/tokens";
 
 export type MobileThemeMode = "light" | "dark";
@@ -12,8 +11,6 @@ interface MobileThemeCtx {
   mode: MobileThemeMode;
   preference: MobileThemePreference;
   tokens: Tokens;
-  /** Legacy palette for screens that have not moved to tokens yet. */
-  colors: ThemePalette;
   setMode: (next: MobileThemePreference) => void;
 }
 
@@ -23,7 +20,6 @@ const MobileThemeContext = createContext<MobileThemeCtx>({
   mode: "light",
   preference: "system",
   tokens: LIGHT,
-  colors: LIGHT_COLORS,
   setMode: () => {},
 });
 
@@ -45,9 +41,8 @@ export function MobileThemeProvider({ children }: { children: React.ReactNode })
   }
 
   const mode: MobileThemeMode = preference === "system" ? (system === "dark" ? "dark" : "light") : preference;
-  const colors = mode === "dark" ? DARK_COLORS : LIGHT_COLORS;
   return (
-    <MobileThemeContext.Provider value={{ mode, preference, tokens: tokensFor(mode), colors, setMode }}>
+    <MobileThemeContext.Provider value={{ mode, preference, tokens: tokensFor(mode), setMode }}>
       {children}
     </MobileThemeContext.Provider>
   );

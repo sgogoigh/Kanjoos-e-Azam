@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from "react";
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, ScrollView, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { mobileApi } from "../lib/api";
 import { formatINR } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { COLORS } from "../theme/colors";
+import { RADIUS, SCRIM, SPACE } from "../theme/tokens";
 import type { Expense, LineItem } from "../types/api";
+import LedgerRow from "./LedgerRow";
+import Segmented from "./Segmented";
+import { Button, Field, IconButton, Link, Txt, ui, useUi } from "./ui";
 
 interface Props {
   expense: Expense | null;
@@ -21,15 +16,16 @@ interface Props {
   onSaved: () => Promise<void>;
 }
 
-const TIERS: Array<{ id: LineItem["item_tier"]; label: string; bg: string; fg: string }> = [
-  { id: "need", label: "Need", bg: COLORS.emeraldSoft, fg: COLORS.emerald },
-  { id: "want", label: "Want", bg: COLORS.amberSoft, fg: "#B45309" },
-  { id: "impulse", label: "Impulse", bg: COLORS.roseSoft, fg: COLORS.rose },
-  { id: "fee", label: "Fee", bg: "#EDE9FE", fg: "#6D28D9" },
+const TIERS: Array<{ id: LineItem["item_tier"]; label: string }> = [
+  { id: "need", label: "Need" },
+  { id: "want", label: "Want" },
+  { id: "impulse", label: "Impulse" },
+  { id: "fee", label: "Fee" },
 ];
 
 export default function SplitItemsModal({ expense, onClose, onSaved }: Props) {
   const { t } = useI18n();
+  const { tokens } = useUi();
   const [items, setItems] = useState<LineItem[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -90,88 +86,60 @@ export default function SplitItemsModal({ expense, onClose, onSaved }: Props) {
   return (
     <Modal visible={Boolean(expense)} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.headerRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>✂️ {t("btn_split_bill")}: {expense.merchant}</Text>
-              <Text style={styles.sub}>
-                Total Bill: {formatINR(expense.amount)} · Shift mixed Blinkit/Zepto/dining items across buckets
-              </Text>
+        <View style={[styles.sheet, { backgroundColor: tokens.sheet }]}>
+          <View style={ui.between}>
+            <View style={ui.flex}>
+              <Txt variant="sub">
+                {t("btn_split_bill")}: {expense.merchant}
+              </Txt>
+              <Txt variant="caption" tone="ink3">
+                Bill total {formatINR(expense.amount)}. Put each item in a bucket.
+              </Txt>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
+            <IconButton name="x" label="Close" onPress={onClose} />
           </View>
 
-          {/* Live Bucket Totals Strip */}
-          <View style={styles.totalsRow}>
+          <View>
             {TIERS.map((tier) => (
-              <View key={tier.id} style={[styles.totalChip, { backgroundColor: tier.bg }]}>
-                <Text style={[styles.totalLabel, { color: tier.fg }]}>{tier.label}</Text>
-                <Text style={[styles.totalVal, { color: tier.fg }]}>{formatINR(totals[tier.id] || 0)}</Text>
-              </View>
+              <LedgerRow key={tier.id} title={tier.label} amount={formatINR(totals[tier.id] || 0)} />
             ))}
           </View>
 
-          <ScrollView style={styles.list} contentContainerStyle={{ gap: 10 }}>
+          <ScrollView style={styles.list} contentContainerStyle={styles.items} keyboardShouldPersistTaps="handled">
             {items.map((item, idx) => (
-              <View key={idx} style={styles.itemCard}>
-                <View style={styles.itemTopRow}>
-                  <TextInput
+              <View key={idx} style={[styles.item, { borderColor: tokens.rule }]}>
+                <View style={styles.inputs}>
+                  <Field
                     value={item.item_name}
                     onChangeText={(v) => updateRow(idx, { item_name: v })}
-                    placeholder="Item name (e.g. Milk / Doritos / Fee)"
-                    style={styles.nameInput}
+                    placeholder="Item name"
+                    style={ui.flex}
                   />
-                  <TextInput
+                  <Field
                     value={String(item.price)}
                     onChangeText={(v) => updateRow(idx, { price: Number(v.replace(/[^0-9.]/g, "")) || 0 })}
                     keyboardType="numeric"
                     placeholder="₹"
-                    style={styles.priceInput}
+                    style={styles.price}
                   />
-                  <TouchableOpacity onPress={() => removeRow(idx)} style={styles.delBtn}>
-                    <Text style={{ color: COLORS.rose, fontWeight: "800" }}>🗑</Text>
-                  </TouchableOpacity>
+                  <IconButton name="trash-2" label={`Remove ${item.item_name || "item"}`} onPress={() => removeRow(idx)} />
                 </View>
-
-                <View style={styles.tierRow}>
-                  {TIERS.map((tier) => {
-                    const active = item.item_tier === tier.id;
-                    return (
-                      <TouchableOpacity
-                        key={tier.id}
-                        onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
-                          updateRow(idx, { item_tier: tier.id });
-                        }}
-                        style={[
-                          styles.tierPill,
-                          active ? { backgroundColor: tier.fg, borderColor: tier.fg } : null,
-                        ]}
-                      >
-                        <Text style={[styles.tierText, active ? { color: "#fff" } : { color: COLORS.muted }]}>
-                          {tier.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <Segmented
+                  options={TIERS}
+                  value={item.item_tier}
+                  onChange={(tier) => {
+                    Haptics.selectionAsync().catch(() => {});
+                    updateRow(idx, { item_tier: tier });
+                  }}
+                />
               </View>
             ))}
-
-            <TouchableOpacity onPress={addRow} style={styles.addBtn}>
-              <Text style={styles.addBtnText}>+ Add Line Item</Text>
-            </TouchableOpacity>
+            <Link label="Add an item" onPress={addRow} />
           </ScrollView>
 
-          <View style={styles.footerRow}>
-            <TouchableOpacity onPress={onClose} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={save} disabled={saving} style={styles.saveBtn}>
-              <Text style={styles.saveText}>{saving ? "Saving..." : "Save Split Buckets"}</Text>
-            </TouchableOpacity>
+          <View style={ui.row}>
+            <Link label="Cancel" onPress={onClose} />
+            <Button primary label="Save split" onPress={save} loading={saving} style={ui.flex} />
           </View>
         </View>
       </View>
@@ -180,93 +148,11 @@ export default function SplitItemsModal({ expense, onClose, onSaved }: Props) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(18,38,32,0.55)", justifyContent: "flex-end" },
-  sheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 18,
-    maxHeight: "85%",
-    gap: 12,
-  },
-  headerRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  title: { fontSize: 16, fontWeight: "800", color: COLORS.pine },
-  sub: { fontSize: 12, color: COLORS.muted, marginTop: 2 },
-  closeBtn: { padding: 6, backgroundColor: COLORS.canvas, borderRadius: 10 },
-  closeText: { fontSize: 14, fontWeight: "800", color: COLORS.muted },
-  totalsRow: { flexDirection: "row", gap: 6 },
-  totalChip: { flex: 1, borderRadius: 12, padding: 8, alignItems: "center" },
-  totalLabel: { fontSize: 10, fontWeight: "800" },
-  totalVal: { fontSize: 12, fontWeight: "800", marginTop: 2 },
-  list: { maxHeight: 340 },
-  itemCard: {
-    backgroundColor: COLORS.canvas,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 10,
-    gap: 8,
-  },
-  itemTopRow: { flexDirection: "row", gap: 6, alignItems: "center" },
-  nameInput: {
-    flex: 1,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    fontSize: 12,
-  },
-  priceInput: {
-    width: 72,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    fontSize: 12,
-    fontWeight: "800",
-    textAlign: "right",
-  },
-  delBtn: { padding: 6 },
-  tierRow: { flexDirection: "row", gap: 6 },
-  tierPill: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    borderRadius: 8,
-    paddingVertical: 5,
-    alignItems: "center",
-  },
-  tierText: { fontSize: 11, fontWeight: "800" },
-  addBtn: {
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: COLORS.emerald,
-    borderRadius: 14,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  addBtnText: { color: COLORS.emerald, fontWeight: "800", fontSize: 12 },
-  footerRow: { flexDirection: "row", gap: 10, paddingTop: 4 },
-  cancelBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  cancelText: { color: COLORS.muted, fontWeight: "800", fontSize: 13 },
-  saveBtn: {
-    flex: 2,
-    backgroundColor: COLORS.pine,
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  saveText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: "flex-end" },
+  sheet: { borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg, padding: SPACE[4], maxHeight: "90%", gap: SPACE[3] },
+  list: { flexShrink: 1 },
+  items: { gap: SPACE[3] },
+  item: { gap: SPACE[2], paddingBottom: SPACE[3], borderBottomWidth: StyleSheet.hairlineWidth },
+  inputs: { flexDirection: "row", gap: SPACE[2] },
+  price: { width: 80, textAlign: "right" },
 });

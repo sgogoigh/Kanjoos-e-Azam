@@ -111,6 +111,8 @@ export const mobileApi = {
   shiftExpense: (id: string, payload: { intent_tier?: string; triage_status?: string }) =>
     apiFetch<Expense>(`/api/expenses/${id}/shift`, { method: "PATCH", body: JSON.stringify(payload) }),
 
+  deleteExpense: (id: string) => apiFetch<{ deleted: boolean }>(`/api/expenses/${id}`, { method: "DELETE" }),
+
   splitLineItems: (id: string, line_items: LineItem[]) =>
     apiFetch<Expense>(`/api/expenses/${id}/split-items`, { method: "PUT", body: JSON.stringify({ line_items }) }),
 

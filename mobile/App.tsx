@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
@@ -18,8 +19,17 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import ToolsListScreen, { useToolRows } from "./src/screens/ToolsListScreen";
 import ToolsScreen from "./src/screens/ToolsScreen";
 import TransitScreen from "./src/screens/TransitScreen";
-import { SPACE, typeFor } from "./src/theme/tokens";
+import { FONT_FAMILY, mediumFor, SPACE, typeFor } from "./src/theme/tokens";
 import type { DashboardSummary, Expense, UserProfile } from "./src/types/api";
+
+const FONTS = {
+  "BricolageGrotesque-Regular": require("./assets/fonts/BricolageGrotesque-Regular.ttf"),
+  "BricolageGrotesque-Medium": require("./assets/fonts/BricolageGrotesque-Medium.ttf"),
+  "NotoSans-Regular": require("./assets/fonts/NotoSans-Regular.ttf"),
+  "NotoSans-Medium": require("./assets/fonts/NotoSans-Medium.ttf"),
+  "NotoSansDevanagari-Regular": require("./assets/fonts/NotoSansDevanagari-Regular.ttf"),
+  "NotoSansDevanagari-Medium": require("./assets/fonts/NotoSansDevanagari-Medium.ttf"),
+};
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -44,6 +54,18 @@ function KanjoosMobileRoot({
   const { t, languageCode } = useI18n();
   const { mode, tokens } = useMobileTheme();
   const toolRows = useToolRows();
+  // System fonts until the bundled files are ready; loading state changes re-render every screen.
+  const [fontsLoaded] = useFonts(FONTS);
+  if (fontsLoaded) {
+    Object.assign(FONT_FAMILY, {
+      display: "BricolageGrotesque-Regular",
+      displayMedium: "BricolageGrotesque-Medium",
+      body: "NotoSans-Regular",
+      bodyMedium: "NotoSans-Medium",
+      devanagari: "NotoSansDevanagari-Regular",
+      devanagariMedium: "NotoSansDevanagari-Medium",
+    });
+  }
   const [booting, setBooting] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [route, setRoute] = useState<Route>({ tab: "ledger", tool: null });
@@ -109,6 +131,14 @@ function KanjoosMobileRoot({
     return () => back.remove();
   }, [tool]);
 
+  async function signOut() {
+    await setToken(null);
+    setUser(null);
+    setDashboard(null);
+    setExpenses([]);
+    setRoute({ tab: "ledger", tool: null });
+  }
+
   if (booting) {
     return (
       <SafeAreaView style={[styles.center, { backgroundColor: tokens.paper }]}>
@@ -154,8 +184,8 @@ function KanjoosMobileRoot({
           <DashboardScreen
             user={user}
             dashboard={dashboard}
+            expenses={expenses}
             onRefresh={loadWorkspace}
-            onOpenSettings={() => setShowOnboarding(true)}
           />
         )}
         {tab === "buckets" && <BucketsScreen expenses={expenses} onRefresh={loadWorkspace} />}
@@ -164,6 +194,7 @@ function KanjoosMobileRoot({
             user={user}
             onOpenPreferences={() => setShowOnboarding(true)}
             onRefreshWorkspace={loadWorkspace}
+            onSignOut={signOut}
           />
         )}
         {tab === "tools" && !tool && <ToolsListScreen onOpen={openTool} />}
@@ -211,7 +242,7 @@ function KanjoosMobileRoot({
               style={styles.tabItem}
             >
               <Feather name={item.icon} size={20} color={color} />
-              <Text numberOfLines={1} style={[type.meta, active && styles.tabActive, { color }]}>
+              <Text numberOfLines={1} style={[type.meta, active && mediumFor(languageCode), { color }]}>
                 {item.label}
               </Text>
             </Pressable>
@@ -237,5 +268,4 @@ const styles = StyleSheet.create({
   backText: { flex: 1 },
   tabBar: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: SPACE[1] },
   tabItem: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: SPACE[1] },
-  tabActive: { fontWeight: "500" },
 });
