@@ -16,7 +16,7 @@ import { mobileApi } from "../lib/api";
 import { playBase64AudioNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { formatINR } from "../lib/format";
 import { useI18n } from "../lib/i18n";
-import { useMobileTheme } from "../lib/theme";
+import type { ToolId } from "../lib/routes";
 import {
   DailyReminderState,
   getDailyReminderState,
@@ -27,17 +27,17 @@ import {
 import { COLORS } from "../theme/colors";
 import type { UserProfile } from "../types/api";
 
-type ToolTab = "cooloff" | "reminders" | "splitwise" | "subs" | "statement" | "chillar" | "clone" | "vault" | "bots" | "account";
+/** The tools this screen renders; dining, commute and coach have their own screens. */
+type ToolPanel = Exclude<ToolId, "food" | "commute" | "coach">;
 
 interface Props {
+  tool: ToolPanel;
   user: UserProfile;
   onRefreshWorkspace: () => Promise<void>;
 }
 
-export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
+export default function ToolsScreen({ tool: subTab, user, onRefreshWorkspace }: Props) {
   const { t } = useI18n();
-  const { mode, colors, toggleMode } = useMobileTheme();
-  const [subTab, setSubTab] = useState<ToolTab>("cooloff");
   const [busy, setBusy] = useState(false);
 
   // F1: 24-Hour Cool-Off Vault
@@ -118,32 +118,8 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
     }
   }
 
-  const PILLS: Array<{ id: ToolTab; label: string }> = [
-    { id: "cooloff", label: `🧊 ${t("tool_cooloff")}` },
-    { id: "reminders", label: "🔔 8:30/9:30 Alerts" },
-    { id: "splitwise", label: `🤝 ${t("tool_splitwise")}` },
-    { id: "subs", label: `🔪 ${t("tool_subscriptions")}` },
-    { id: "statement", label: `📧 ${t("tool_email_statement")}` },
-    { id: "chillar", label: `🪙 ${t("tool_chillar_shield")}` },
-    { id: "clone", label: `🎙️ ${t("tool_voice_clone")}` },
-    { id: "vault", label: `🛡️ ${t("tool_vault")}` },
-    { id: "bots", label: `💬 ${t("tool_bots")}` },
-    { id: "account", label: "⚙️ Theme & Reset" },
-  ];
-
   return (
     <View style={styles.screen}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillBar} contentContainerStyle={styles.pillBarContent}>
-        {PILLS.map((p) => {
-          const active = subTab === p.id;
-          return (
-            <TouchableOpacity key={p.id} onPress={() => setSubTab(p.id)} style={[styles.pill, active && styles.pillActive]}>
-              <Text style={[styles.pillText, active && { color: "#fff" }]}>{p.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container}>
         {busy && <ActivityIndicator color={COLORS.emerald} />}
 
@@ -673,44 +649,6 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
             {botReply && <Text style={{ fontSize: 12, color: COLORS.emerald, fontWeight: "700" }}>{botReply}</Text>}
           </View>
         )}
-
-        {/* ── DARK MODE & SEGREGATED PREFERENCE / DATA RESETS ── */}
-        {subTab === "account" && (
-          <View style={{ gap: 12 }}>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.title, { color: colors.text }]}>🌓 Appearance (Dark / Light Mode)</Text>
-              <View style={styles.switchRow}>
-                <Text style={[styles.muted, { flex: 1, color: colors.muted }]}>
-                  Current theme: {mode === "dark" ? "Midnight Obsidian (Dark)" : "Bahi-Khata Paper (Light)"}
-                </Text>
-                <Switch value={mode === "dark"} onValueChange={toggleMode} />
-              </View>
-            </View>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.title, { color: colors.text }]}>♻️ Segregated Resets</Text>
-              <TouchableOpacity
-                style={styles.chipBtn}
-                onPress={async () => {
-                  await mobileApi.resetAccount("preferences");
-                  await onRefreshWorkspace();
-                  Alert.alert("Preferences Reset", "Language, city, transit & Chillar defaults restored. Expenses preserved.");
-                }}
-              >
-                <Text style={styles.chipBtnText}>Reset Preferences Only (Safe)</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.chipBtn, { backgroundColor: COLORS.roseSoft }]}
-                onPress={async () => {
-                  await mobileApi.resetAccount("expenses");
-                  await onRefreshWorkspace();
-                  Alert.alert("Ledger Cleared", "Expenses & nudges cleared. Preferences & goals preserved.");
-                }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: "800", color: COLORS.rose }}>Clear Expenses &amp; Ledger</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -718,11 +656,6 @@ export default function ToolsScreen({ user, onRefreshWorkspace }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvas },
-  pillBar: { maxHeight: 54, borderBottomWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.surface },
-  pillBarContent: { paddingHorizontal: 12, paddingVertical: 10, gap: 8, alignItems: "center" },
-  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, backgroundColor: COLORS.canvas, borderWidth: 1, borderColor: COLORS.border },
-  pillActive: { backgroundColor: COLORS.pine, borderColor: COLORS.pine },
-  pillText: { fontSize: 11, fontWeight: "800", color: COLORS.muted },
   container: { padding: 16, gap: 12, paddingBottom: 32 },
   card: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, padding: 15, gap: 10 },
   darkCard: { backgroundColor: COLORS.pine, borderRadius: 22, padding: 16, gap: 4 },

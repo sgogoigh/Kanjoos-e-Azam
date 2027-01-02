@@ -63,7 +63,7 @@ export async function scheduleDailyKanjoosReminders(
         content: {
           title: opts.morningTitle || "🌅 8:30 AM Munim-ji Spoken Briefing",
           body: "Tap to hear your 15-second Daily Safe-to-Spend limit & smart saving targets!",
-          data: { targetTab: "coach", action: "morning_briefing" },
+          data: { targetTab: "tools", tool: "coach", action: "morning_briefing" },
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -102,7 +102,7 @@ export async function triggerTestBriefingNotification(): Promise<void> {
     content: {
       title: "🌅 Kanjoos-e-Azam Preview Alert",
       body: "8:30 AM Spoken Briefing & 9:30 PM Hisab-Kitab reminders are active on this device!",
-      data: { targetTab: "coach" },
+      data: { targetTab: "tools", tool: "coach" },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
@@ -126,7 +126,7 @@ export async function scheduleCoolOffCheckinNotification(
       content: {
         title: `🧊 24h Cool-Off Ready: ${itemName}`,
         body: `Still want ${itemName} (₹${Math.round(amountInr)}) on ${merchant}? Skip it to drop ₹${Math.round(amountInr)} straight into your Goal Jar!`,
-        data: { targetTab: "toolkit", action: "cooloff_checkin" },
+        data: { targetTab: "tools", tool: "cooloff", action: "cooloff_checkin" },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
