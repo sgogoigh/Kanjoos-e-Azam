@@ -131,7 +131,7 @@ export default function LedgerView(p: Props) {
       <aside className="rail" aria-label={t("daily_safe_to_spend")}>
         <section className="box">
           <h2 className="label font-body">{t("left_today")}</h2>
-          <p className={`figure ${budget ? "" : "pending"}`}>{budget ? formatINR(budget.left_today) : "₹..."}</p>
+          <p className={`figure ${budget ? "" : "pending"}`}>{budget ? formatINR(budget.left_today) : "₹…"}</p>
           <div
             className={`meter ${budget?.status === "over" ? "over" : ""}`}
             role="progressbar"

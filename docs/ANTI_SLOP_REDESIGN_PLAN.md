@@ -318,6 +318,10 @@ Mockup result: `sloplint docs/mockups/anti-slop/mockup.html --scope page` gives 
 
 ---
 
+### Result
+
+`sloplint web/src --scope app` after phase 4: **0 FAIL, 0 REFLEX, 0 WARN, 1 DISMISSED** across 22 files (baseline 85 FAIL, 6 REFLEX, 15 WARN across 15 files). The dismissal is gate 3 again: the 3px double rule on `.ledger .amt` is the money column divider, drawn on every row, head and total, and the stamp on line 2 of `globals.css` records that reason. Gate 20 is met by the stamp on line 1 of `globals.css`. The new `design-guard.test.mjs` and `mobile-no-emoji.test.mjs` hold these rules in CI, since sloplint is a read-only check here.
+
 ## 10. What more, beyond the 20 rules (deployment readiness)
 
 - **Zoom:** remove `maximumScale: 1` from `layout.tsx`.

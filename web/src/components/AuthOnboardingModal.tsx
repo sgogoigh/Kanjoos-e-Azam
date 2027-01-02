@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Globe, MapPin, Sparkles, Train, Volume2, Wallet, CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
 import { api, API_BASE, setStoredToken } from "@/lib/api";
 import { formatINR, getCurrentCoordinates, playBase64Audio } from "@/lib/platform";
+import { useI18n } from "@/lib/i18n";
+import { visibleLanguages } from "@/lib/languages";
 import type { PersonaOption, SarvamLanguage, UserProfile } from "@/types/api";
 
 interface Props {
@@ -16,11 +17,20 @@ interface Props {
 }
 
 const TRANSIT_PREFS = [
-  { id: "smart_tradeoff", label: "Smart Trade-Off", desc: "Recommend Metro/Transit when savings beat your ₹/hr comfort value" },
-  { id: "always_suggest", label: "Max Savings Mode", desc: "Always highlight Metro or City Bus whenever it saves money" },
-  { id: "metro_only", label: "Metro Only", desc: "Suggest rail metro routes only (skip buses)" },
-  { id: "comfort_first", label: "Comfort First", desc: "Suggest Metro only if it's faster or saves ₹150+" },
+  { id: "smart_tradeoff", label: "Balance time and money", desc: "Suggest metro or bus when the saving is worth the extra time." },
+  { id: "always_suggest", label: "Always save money", desc: "Suggest metro or bus whenever it costs less." },
+  { id: "metro_only", label: "Metro only", desc: "Suggest rail metro routes and skip buses." },
+  { id: "comfort_first", label: "Comfort first", desc: "Suggest metro only if it is faster or saves ₹150 or more." },
 ] as const;
+
+const FALLBACK_LANGUAGES: SarvamLanguage[] = [
+  { code: "hi-IN", name: "Hindi", native: "हिन्दी", tts: true, mayura: true, codemix_label: "Hinglish" },
+  { code: "en-IN", name: "English", native: "English", tts: true, mayura: true, codemix_label: "Indian English" },
+  { code: "ta-IN", name: "Tamil", native: "தமிழ்", tts: true, mayura: true, codemix_label: "Tanglish" },
+  { code: "te-IN", name: "Telugu", native: "తెలుగు", tts: true, mayura: true, codemix_label: "Tenglish" },
+  { code: "kn-IN", name: "Kannada", native: "ಕನ್ನಡ", tts: true, mayura: true, codemix_label: "Kanglish" },
+  { code: "bn-IN", name: "Bengali", native: "বাংলা", tts: true, mayura: true, codemix_label: "Benglish" },
+];
 
 export default function AuthOnboardingModal({
   user,
@@ -30,6 +40,7 @@ export default function AuthOnboardingModal({
   isModal = false,
   onClose,
 }: Props) {
+  const { t } = useI18n();
   const [step, setStep] = useState<number>(user ? 1 : 0);
   const [languages, setLanguages] = useState<SarvamLanguage[]>([]);
   const [personas, setPersonas] = useState<PersonaOption[]>([]);
@@ -89,7 +100,7 @@ export default function AuthOnboardingModal({
       const res = await api.tts(sampleText, preferredLanguage, p.id);
       await playBase64Audio(res.audio_base64, res.mime_type);
     } catch (e) {
-      setError(`Voice preview error: ${(e as Error).message}`);
+      setError(`Could not play the sample. ${(e as Error).message}`);
     } finally {
       setPlayingPersona(null);
     }
@@ -103,7 +114,7 @@ export default function AuthOnboardingModal({
       const det = await api.detectCity(coords.lat, coords.lng);
       setCity(det.city);
     } catch (e) {
-      setError(`Location unavailable (${(e as Error).message}). Pick your city manually below.`);
+      setError(`Location is unavailable (${(e as Error).message}). Pick your city below.`);
     } finally {
       setDetectingCity(false);
     }
@@ -137,410 +148,251 @@ export default function AuthOnboardingModal({
     }
   }
 
-  const wrapperClass = isModal
-    ? "fixed inset-0 z-50 bg-night/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-    : "min-h-screen bg-well flex items-center justify-center p-4";
+  const wrapperClass = isModal ? "fixed inset-0 z-50 overflow-y-auto bg-paper center-screen" : "center-screen bg-paper";
+  const stepTitles = [
+    "Choose your language.",
+    "Pick your coach voice.",
+    "Set your daily limit and first goal.",
+    "Tell us your city and how you travel.",
+  ];
 
   return (
     <div className={wrapperClass}>
-      <div className="w-full max-w-2xl rounded-[22px] border border-line bg-sheet-solid shadow-xl overflow-hidden my-auto fade-up">
-        {/* Dusk hero banner */}
-        <div className={`dusk-hero dusk-hero-v rounded-none shadow-none px-6 ${step === 0 ? "pt-7 pb-10 sm:pb-14" : "py-5"}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="monogram h-10 w-10 text-[22px]" aria-hidden="true">क</span>
-              <div>
-                <h1 className="font-editorial text-[22px] leading-tight">Kanjoos-e-Azam</h1>
-                <p className="hero-kicker mt-0.5">Your personal munim · 100% Sarvam AI</p>
-              </div>
-            </div>
-            {isModal && onClose && (
-              <button onClick={onClose} className="btn btn-ghost glass-soft h-9 px-3.5 text-sm text-hero-ink">
-                Close
-              </button>
-            )}
-          </div>
-          {step === 0 ? (
-            <div className="mt-8 max-w-md">
-              <p className="hero-kicker">Voice-first money buddy · 22 languages</p>
-              <h2 className="font-editorial font-light text-[32px] sm:text-[40px] leading-[1.1] tracking-[-0.02em] mt-2">
-                Track every rupee in <em className="italic text-hero-accent">5 seconds</em> flat.
-              </h2>
-            </div>
-          ) : (
-            <p className="text-xs text-hero-ink-2 mt-3">
-              Voice-first Indian money buddy · 22 Languages · Metro Trade-Offs · Zomato/Swiggy MCP
-            </p>
+      <div className="sheet w-full max-w-2xl">
+        <div className="sheet-head">
+          <h1 className="wordmark" lang="en">
+            Kanjoos-e-<b>Azam</b>
+          </h1>
+          {isModal && onClose && (
+            <button type="button" onClick={onClose} className="quiet">
+              Close
+            </button>
           )}
         </div>
 
-        {/* Step Indicator */}
-        {step > 0 && (
-          <div className="flex items-center gap-1.5 px-6 pt-4">
-            {[1, 2, 3, 4].map((s) => (
-              <div
-                key={s}
-                className={`h-1.5 flex-1 rounded-full transition-all ${
-                  step >= s ? "bg-jade-ink" : "bg-line-strong"
-                }`}
-              />
-            ))}
-          </div>
-        )}
+        <div className="sheet-body space-y-5">
+          <p className="text-h2 text-ink-1">{t("tagline")}</p>
 
-        <div className="px-6 pb-6 pt-5 space-y-5">
+          <ol className="list-decimal pl-5 text-caption">
+            {stepTitles.map((title, i) => (
+              <li key={title} aria-current={step === i + 1 ? "step" : undefined} className={step === i + 1 ? "font-medium text-ink-1" : "text-ink-3"}>
+                {title}
+              </li>
+            ))}
+          </ol>
+
           {error && (
-            <div className="notice notice-err" role="alert">
+            <p className="notice err" role="alert">
               {error}
-            </div>
+            </p>
           )}
 
-          {/* STEP 0: Sign-In */}
           {step === 0 && (
-            <div className="space-y-6 text-center py-2">
-              <div className="space-y-2">
-                <p className="text-sm text-ink-2 max-w-md mx-auto">
-                  Speak your UPI spends in Hinglish or 22 regional languages, split Blinkit bills, beat auto fares with
-                  Metro math, and swap ₹400 cravings for cheaper 4.3★ deals or 15-min recipes.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <p className="text-body text-ink-2">
+                Say what you spent in your own language, split grocery bills, compare auto fares with the metro, and find
+                cheaper dinners or 15-minute recipes.
+              </p>
 
-              <div className="grid sm:grid-cols-2 gap-3 max-w-lg mx-auto">
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="button" onClick={handleDemoSignIn} disabled={loading} className="btn-primary">
+                  {loading ? "Starting" : "Try the demo"}
+                </button>
                 <a
                   href={`${API_BASE}/api/auth/google/login?platform=web`}
                   onClick={(e) => {
                     if (!googleConfigured) {
                       e.preventDefault();
-                      setError(
-                        "Google OAuth credentials (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) aren't set in .env yet — use Instant Demo Sign-In right next to it!"
-                      );
+                      setError("Google sign-in is not set up yet. Use the demo instead.");
                     }
                   }}
-                  className="btn btn-ghost h-11 px-5 text-sm"
+                  className="quiet"
                 >
-                  <ShieldCheck className="w-5 h-5 text-indigo-ink" />
                   Sign in with Google
                 </a>
-
-                <button
-                  onClick={handleDemoSignIn}
-                  disabled={loading}
-                  className="btn btn-voice h-11 px-5 text-sm disabled:opacity-60"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {loading ? "Starting..." : "Instant Demo Sign-In"}
-                </button>
               </div>
 
-              <p className="text-xs text-ink-3">
-                Demo sign-in seeds 14 realistic Indian transactions (Blinkit, Zomato, Uber Auto, Udhaar splits & Goa Jar) so you can test every Sarvam model immediately.
-              </p>
+              <p className="meta">The demo adds 14 sample transactions and a Goa savings goal so you can try everything.</p>
             </div>
           )}
 
-          {/* STEP 1: 22 Indian Languages + Code-Mix */}
           {step === 1 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Globe className="w-5 h-5 text-jade-ink" />
-                <h2 className="font-editorial text-[22px] leading-snug">Choose Your Language (22 Indian Languages + English)</h2>
-              </div>
-              <p className="text-sm text-ink-3">
-                Sarvam Saaras V4 hears all 22 scheduled Indian languages; Bulbul speaks naturally in 11+ core regional voices.
-              </p>
+              <h2 className="section-title">Choose your language</h2>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
-                {(languages.length > 0
-                  ? languages
-                  : [
-                      { code: "hi-IN", name: "Hindi", native: "हिन्दी", tts: true, mayura: true, codemix_label: "Hinglish" },
-                      { code: "en-IN", name: "English", native: "English", tts: true, mayura: true, codemix_label: "Indian English" },
-                      { code: "ta-IN", name: "Tamil", native: "தமிழ்", tts: true, mayura: true, codemix_label: "Tanglish" },
-                      { code: "te-IN", name: "Telugu", native: "తెలుగు", tts: true, mayura: true, codemix_label: "Tenglish" },
-                      { code: "kn-IN", name: "Kannada", native: "ಕನ್ನಡ", tts: true, mayura: true, codemix_label: "Kanglish" },
-                      { code: "bn-IN", name: "Bengali", native: "বাংলা", tts: true, mayura: true, codemix_label: "Benglish" },
-                    ]
-                ).map((l) => (
+              <div className="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-3" role="group" aria-label="Language">
+                {visibleLanguages(languages.length > 0 ? languages : FALLBACK_LANGUAGES).map((l) => (
                   <button
                     key={l.code}
                     type="button"
                     onClick={() => setPreferredLanguage(l.code)}
-                    className={`rounded-[14px] border p-3 text-left transition cursor-pointer ${
-                      preferredLanguage === l.code
-                        ? "border-jade bg-jade-soft"
-                        : "border-line hover:border-jade"
+                    aria-pressed={preferredLanguage === l.code}
+                    className={`min-h-11 cursor-pointer rounded-md border p-3 text-left ${
+                      preferredLanguage === l.code ? "border-accent bg-accent-wash" : "border-rule bg-sheet"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm">{l.native}</span>
-                      {l.tts && (
-                        <span className="text-xs font-medium bg-jade-soft text-jade-ink px-1.5 py-0.5 rounded-full">
-                          Voice
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-ink-3 mt-0.5">{l.name}</p>
+                    <span className="block text-body text-ink-1" lang={l.code}>
+                      {l.native}
+                    </span>
+                    <span className="block text-meta text-ink-3">
+                      {l.name}
+                      {l.tts ? ", with voice" : ""}
+                    </span>
                   </button>
                 ))}
               </div>
 
-              <div className="ledger-well p-3.5 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Natural Code-Mix Mode (Hinglish / Tanglish / Benglish)</p>
-                  <p className="text-xs text-ink-3">Speak naturally mixing English apps like Blinkit, Zomato & Auto</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSpeechStyle(speechStyle === "codemix" ? "native" : "codemix")}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                    speechStyle === "codemix" ? "bg-jade-ink text-on-accent" : "bg-well border border-line text-ink"
-                  }`}
-                >
-                  {speechStyle === "codemix" ? "Code-Mix ON" : "Pure Regional"}
-                </button>
-              </div>
+              <label className="check min-h-11">
+                <input
+                  type="checkbox"
+                  checked={speechStyle === "codemix"}
+                  onChange={() => setSpeechStyle(speechStyle === "codemix" ? "native" : "codemix")}
+                />
+                <span>Mix in English words, as in Hinglish or Tanglish.</span>
+              </label>
 
               <div className="flex justify-end">
-                <button
-                  onClick={() => setStep(2)}
-                  className="btn btn-ink h-10 px-4"
-                >
-                  Pick Voice Coach <ArrowRight className="w-4 h-4" />
+                <button type="button" onClick={() => setStep(2)} className="btn-primary">
+                  Next: coach voice
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 2: Coach Voice Persona + Live Bulbul Audio Preview */}
           {step === 2 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Volume2 className="w-5 h-5 text-verm-ink" />
-                <h2 className="font-editorial text-[22px] leading-snug">Pick Your Kanjoos Coach Persona</h2>
-              </div>
-              <p className="text-sm text-ink-3">
-                Tap <strong>Hear Voice</strong> to preview live Sarvam Bulbul TTS in your chosen language!
-              </p>
+              <h2 className="section-title">Pick your coach voice</h2>
 
-              <div className="space-y-3">
+              <ul className="space-y-3">
                 {personas.map((p) => (
-                  <div
+                  <li
                     key={p.id}
-                    onClick={() => setPersona(p.id)}
-                    className={`rounded-[14px] border p-4 cursor-pointer transition ${
-                      persona === p.id
-                        ? "border-verm bg-verm-soft"
-                        : "border-line hover:border-brass"
-                    }`}
+                    className={`rounded-md border p-4 ${persona === p.id ? "border-accent bg-accent-wash" : "border-rule"}`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-medium text-sm">{p.label}</p>
-                        <p className="text-xs text-ink-3 mt-0.5">{p.tagline}</p>
-                        <p className="text-xs italic text-ink mt-2 bg-sheet rounded-lg px-2.5 py-1.5 border border-line">
+                    <label className="check min-h-11">
+                      <input type="radio" name="persona" checked={persona === p.id} onChange={() => setPersona(p.id)} />
+                      <span>
+                        <span className="block text-body text-ink-1">{p.label}</span>
+                        <span className="block">{p.tagline}</span>
+                        <span className="mt-1 block text-ink-1" lang={preferredLanguage}>
                           &ldquo;{getPersonaSample(p)}&rdquo;
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handlePlayPersonaPreview(p);
-                        }}
-                        className="btn btn-ink h-10 px-4 shrink-0"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        {playingPersona === p.id ? "Playing..." : "Hear Voice"}
-                      </button>
-                    </div>
-                  </div>
+                        </span>
+                      </span>
+                    </label>
+                    <button type="button" onClick={() => handlePlayPersonaPreview(p)} className="linkbtn min-h-11">
+                      {playingPersona === p.id ? "Playing" : "Hear this voice"}
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
-              <div className="flex justify-between">
-                <button onClick={() => setStep(1)} className="text-sm font-medium text-ink-3 cursor-pointer">
+              <div className="flex justify-between gap-3">
+                <button type="button" onClick={() => setStep(1)} className="quiet">
                   Back
                 </button>
-                <button
-                  onClick={() => setStep(3)}
-                  className="btn btn-ink h-10 px-4"
-                >
-                  Set Daily Budget <ArrowRight className="w-4 h-4" />
+                <button type="button" onClick={() => setStep(3)} className="btn-primary">
+                  Next: daily limit
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 3: Daily Safe-to-Spend & First Goal Jar */}
           {step === 3 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-jade-ink" />
-                <h2 className="font-editorial text-[22px] leading-snug">Set Your Daily Safe-to-Spend Goal</h2>
-              </div>
+              <h2 className="section-title">Set your daily limit</h2>
 
-              <div className="grid sm:grid-cols-3 gap-3">
-                <label className="block">
-                  <span className="ledger-kicker">Monthly Income / Allowance (₹)</span>
-                  <input
-                    type="number"
-                    value={monthlyIncome}
-                    onChange={(e) => setMonthlyIncome(Number(e.target.value))}
-                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
-                  />
+              <div className="grid items-end gap-3 sm:grid-cols-3">
+                <label className="field-label">
+                  Monthly income or allowance, ₹
+                  <input type="number" value={monthlyIncome} onChange={(e) => setMonthlyIncome(Number(e.target.value))} className="input num" />
                 </label>
-                <label className="block">
-                  <span className="ledger-kicker">Fixed Bills & Rent (₹)</span>
-                  <input
-                    type="number"
-                    value={fixedBills}
-                    onChange={(e) => setFixedBills(Number(e.target.value))}
-                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
-                  />
+                <label className="field-label">
+                  Fixed bills and rent, ₹
+                  <input type="number" value={fixedBills} onChange={(e) => setFixedBills(Number(e.target.value))} className="input num" />
                 </label>
-                <label className="block">
-                  <span className="ledger-kicker">Monthly Savings Goal (₹)</span>
-                  <input
-                    type="number"
-                    value={savingsTarget}
-                    onChange={(e) => setSavingsTarget(Number(e.target.value))}
-                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
-                  />
+                <label className="field-label">
+                  Monthly savings goal, ₹
+                  <input type="number" value={savingsTarget} onChange={(e) => setSavingsTarget(Number(e.target.value))} className="input num" />
                 </label>
               </div>
 
-              <div className="dusk-hero rounded-[18px] p-4 flex items-center justify-between gap-3">
-                <div>
-                  <p className="hero-kicker">Computed Daily Safe-to-Spend</p>
-                  <p className="font-editorial font-light text-[30px] leading-tight mt-1">{formatINR(previewDailyLimit)} <span className="text-base text-hero-ink-2">/ day</span></p>
-                </div>
-                <span className="text-xs text-hero-ink-2 max-w-[200px] text-right">
-                  Auto-recalibrates dynamically as the month progresses!
-                </span>
+              <div className="box" aria-live="polite">
+                <p className="label">You can spend each day</p>
+                <p className="figure">{formatINR(previewDailyLimit)}</p>
+                <p className="meta">This updates as the month goes on.</p>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="ledger-kicker">First Savings Goal Jar</span>
-                  <input
-                    type="text"
-                    value={goalTitle}
-                    onChange={(e) => setGoalTitle(e.target.value)}
-                    className="ledger-input mt-1 w-full px-3 py-2 text-sm"
-                  />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="field-label">
+                  First savings goal
+                  <input type="text" value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} className="input" />
                 </label>
-                <label className="block">
-                  <span className="ledger-kicker">Target Amount (₹)</span>
-                  <input
-                    type="number"
-                    value={goalTarget}
-                    onChange={(e) => setGoalTarget(Number(e.target.value))}
-                    className="ledger-input mt-1 w-full px-3 py-2 text-sm font-mono-num"
-                  />
+                <label className="field-label">
+                  Target amount, ₹
+                  <input type="number" value={goalTarget} onChange={(e) => setGoalTarget(Number(e.target.value))} className="input num" />
                 </label>
               </div>
 
-              <div className="flex justify-between">
-                <button onClick={() => setStep(2)} className="text-sm font-medium text-ink-3 cursor-pointer">
+              <div className="flex justify-between gap-3">
+                <button type="button" onClick={() => setStep(2)} className="quiet">
                   Back
                 </button>
-                <button
-                  onClick={() => setStep(4)}
-                  className="btn btn-ink h-10 px-4"
-                >
-                  City & Metro Setup <ArrowRight className="w-4 h-4" />
+                <button type="button" onClick={() => setStep(4)} className="btn-primary">
+                  Next: city and travel
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 4: Dynamic City + Metro / Public Transit Preference */}
           {step === 4 && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Train className="w-5 h-5 text-jade-ink" />
-                  <h2 className="font-editorial text-[22px] leading-snug">Your City & Public Transit Preference</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDetectLocation}
-                  disabled={detectingCity}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-jade-soft border border-jade/30 text-jade-ink px-3 py-1.5 text-xs font-medium hover:bg-jade-soft cursor-pointer"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  {detectingCity ? "Detecting..." : "Detect My City (GPS)"}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="section-title">Your city and travel</h2>
+                <button type="button" onClick={handleDetectLocation} disabled={detectingCity} className="quiet">
+                  {detectingCity ? "Finding your city" : "Use my location"}
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="seg" role="group" aria-label="City">
                 {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad", "Pune", "Chennai", "Kolkata", "Jaipur"].map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCity(c)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
-                      city === c
-                        ? "bg-ink text-parch border-ink"
-                        : "bg-well text-ink border-line hover:border-jade"
-                    }`}
-                  >
+                  <button key={c} type="button" onClick={() => setCity(c)} aria-pressed={city === c} className="min-h-11">
                     {c}
-                    {["Bengaluru", "Delhi NCR", "Mumbai", "Hyderabad"].includes(c) ? " 🚇" : ""}
                   </button>
                 ))}
               </div>
 
-              <div className="ledger-well p-3.5 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Prefer Metro / Public Transport to save money?</p>
-                  <p className="text-xs text-ink-3">
-                    Dynamically checks Metro or City Bus alternatives whenever you log or query a trip
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreferPublicTransit(!preferPublicTransit)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
-                    preferPublicTransit ? "bg-jade-ink text-on-accent" : "bg-well border border-line"
-                  }`}
-                >
-                  {preferPublicTransit ? "YES — Save Money" : "OFF"}
-                </button>
-              </div>
+              <label className="check min-h-11">
+                <input type="checkbox" checked={preferPublicTransit} onChange={() => setPreferPublicTransit(!preferPublicTransit)} />
+                <span>Suggest the metro or bus when it saves money.</span>
+              </label>
 
-              <div className="grid sm:grid-cols-2 gap-2">
+              <fieldset className="grid gap-2 sm:grid-cols-2">
+                <legend className="label mb-1">How should we compare trips?</legend>
                 {TRANSIT_PREFS.map((tp) => (
-                  <button
-                    key={tp.id}
-                    type="button"
-                    onClick={() => setTransitPref(tp.id)}
-                    className={`rounded-[14px] border p-3 text-left transition cursor-pointer ${
-                      transitPref === tp.id
-                        ? "border-jade bg-jade-soft"
-                        : "border-line hover:border-jade"
-                    }`}
-                  >
-                    <p className="text-xs font-medium">{tp.label}</p>
-                    <p className="text-xs text-ink-3 mt-0.5">{tp.desc}</p>
-                  </button>
+                  <label key={tp.id} className={`check rounded-md border p-3 ${transitPref === tp.id ? "border-accent bg-accent-wash" : "border-rule"}`}>
+                    <input type="radio" name="transit" checked={transitPref === tp.id} onChange={() => setTransitPref(tp.id)} />
+                    <span>
+                      <span className="block text-ink-1">{tp.label}</span>
+                      <span className="block text-meta text-ink-3">{tp.desc}</span>
+                    </span>
+                  </label>
                 ))}
-              </div>
+              </fieldset>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="ledger-kicker">Max extra mins okay: {maxExtraMins} min</span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="field-label">
+                  Extra minutes you accept: {maxExtraMins}
                   <input
                     type="range"
                     min={5}
                     max={40}
                     value={maxExtraMins}
                     onChange={(e) => setMaxExtraMins(Number(e.target.value))}
-                    className="w-full accent-jade-ink"
+                    className="min-h-11 w-full accent-accent"
                   />
                 </label>
-                <label className="block">
-                  <span className="ledger-kicker">Min savings worth switching: ₹{minSavings}</span>
+                <label className="field-label">
+                  Smallest saving worth switching: ₹{minSavings}
                   <input
                     type="range"
                     min={20}
@@ -548,22 +400,17 @@ export default function AuthOnboardingModal({
                     step={10}
                     value={minSavings}
                     onChange={(e) => setMinSavings(Number(e.target.value))}
-                    className="w-full accent-jade-ink"
+                    className="min-h-11 w-full accent-accent"
                   />
                 </label>
               </div>
 
-              <div className="flex justify-between pt-2">
-                <button onClick={() => setStep(3)} className="text-sm font-medium text-ink-3 cursor-pointer">
+              <div className="flex justify-between gap-3">
+                <button type="button" onClick={() => setStep(3)} className="quiet">
                   Back
                 </button>
-                <button
-                  onClick={handleFinishOnboarding}
-                  disabled={loading}
-                  className="btn btn-voice h-10 px-4 shadow-md"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {loading ? "Saving..." : "Launch Kanjoos-e-Azam"}
+                <button type="button" onClick={handleFinishOnboarding} disabled={loading} className="btn-primary">
+                  {loading ? "Saving" : "Open my ledger"}
                 </button>
               </div>
             </div>

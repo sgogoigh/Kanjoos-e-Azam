@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, PhoneCall, PhoneOff, Send, Square, Sunrise, Volume2 } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { api, API_BASE, getStoredToken } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { float32ToPcm16, playBase64Audio } from "@/lib/platform";
@@ -10,9 +10,10 @@ import type { UserProfile } from "@/types/api";
 interface ChatTurn {
   role: "user" | "coach";
   text: string;
-  model?: string;
   audio?: { audio_base64: string; mime_type: string } | null;
 }
+
+type CallState = "" | "calling" | "oncall" | "ended" | "failed";
 
 const REGIONAL_QUICK_QUESTIONS: Record<string, string[]> = {
   "ta-IN": [
@@ -48,7 +49,7 @@ const REGIONAL_QUICK_QUESTIONS: Record<string, string[]> = {
   "en-IN": [
     "How much did I lose to convenience fees and impulse buys this month?",
     "Can I afford a ₹600 movie outing tonight without breaking my daily goal?",
-    "How can I reach my top Savings Goal Jar faster this month?",
+    "How can I reach my top savings goal faster this month?",
   ],
 };
 
@@ -57,7 +58,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
   const [messages, setMessages] = useState<ChatTurn[]>([
     {
       role: "coach",
-      text: `${t("greeting_namaste")} ${user.name}! Ask me anything about your ${t("daily_safe_to_spend")}, quick-commerce leaks, or tonight's dinner budget in ${user.preferred_language}.`,
+      text: `${t("greeting_namaste")} ${user.name}. Ask me what is left to spend today, what quick delivery cost you, or what dinner should cost tonight.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -66,7 +67,8 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
 
   // Feature 9: Full-Duplex "Call Munim-ji Live" WebSocket state
   const [callActive, setCallActive] = useState(false);
-  const [callStatus, setCallStatus] = useState<string>("");
+  const [callState, setCallState] = useState<CallState>("");
+  const [micError, setMicError] = useState<string>("");
   const [livePartial, setLivePartial] = useState<string>("");
   const wsRef = useRef<WebSocket | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -116,7 +118,9 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     audioCtxRef.current = null;
     setCallActive(false);
     setLivePartial("");
-    setCallStatus("");
+    setMicError("");
+    // A call that never connected has failed; one that was up has ended.
+    setCallState((prev) => (prev === "" || prev === "failed" ? prev : prev === "calling" ? "failed" : "ended"));
   }
 
   async function startLiveCall() {
@@ -126,7 +130,8 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     }
     const token = getStoredToken();
     if (!token) return;
-    setCallStatus("Connecting full-duplex Sarvam voice call...");
+    setCallState("calling");
+    setMicError("");
     try {
       const wsBase = API_BASE.replace(/^http/, "ws");
       const { ticket } = await api.wsTicket();
@@ -136,7 +141,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
 
       ws.onopen = async () => {
         setCallActive(true);
-        setCallStatus("Connected — speak naturally in your language!");
+        setCallState("oncall");
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           streamRef.current = stream;
@@ -152,7 +157,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
           src.connect(proc);
           proc.connect(ctx.destination);
         } catch (micErr) {
-          setCallStatus(`Mic unavailable (${(micErr as Error).message}) — you can still type turns on the live call!`);
+          setMicError(`Microphone is unavailable (${(micErr as Error).message}). Type your question instead.`);
         }
       };
 
@@ -163,19 +168,19 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
             setLivePartial(msg.text || "");
           } else if (msg.event === "user.final") {
             setLivePartial("");
-            setMessages((prev) => [...prev, { role: "user", text: `📞 ${msg.text}` }]);
+            setMessages((prev) => [...prev, { role: "user", text: msg.text }]);
           } else if (msg.event === "coach.thinking") {
-            setCallStatus("Munim-ji is checking your budget...");
+            setCallState("oncall");
           } else if (msg.event === "coach.text") {
-            setCallStatus("Munim-ji speaking live...");
-            setMessages((prev) => [...prev, { role: "coach", text: `📞 ${msg.text}`, model: `Live Call · ${msg.model || "sarvam-105b-conversations"}` }]);
+            setCallState("oncall");
+            setMessages((prev) => [...prev, { role: "coach", text: msg.text }]);
           } else if (msg.event === "coach.audio" && msg.audio_base64) {
             audioQueueRef.current.push(msg.audio_base64);
             drainAudioQueue();
           } else if (msg.event === "coach.complete") {
-            setCallStatus("Listening — go ahead and speak!");
+            setCallState("oncall");
           } else if (msg.event === "error") {
-            setCallStatus(`Call error: ${msg.detail}`);
+            setCallState("failed");
           }
         } catch {}
       };
@@ -183,9 +188,9 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
       ws.onclose = () => {
         endLiveCall();
       };
-    } catch (e) {
-      setCallStatus(`Could not start live call: ${(e as Error).message}`);
+    } catch {
       endLiveCall();
+      setCallState("failed");
     }
   }
 
@@ -194,7 +199,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     if (!q || busy) return;
     setInput("");
     if (callActive && wsRef.current?.readyState === WebSocket.OPEN) {
-      setMessages((prev) => [...prev, { role: "user", text: `📞 ${q}` }]);
+      setMessages((prev) => [...prev, { role: "user", text: q }]);
       wsRef.current.send(JSON.stringify({ type: "text_turn", text: q }));
       return;
     }
@@ -202,12 +207,12 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
     setBusy(true);
     try {
       const res = await api.coachChat(q, true, user.preferred_language);
-      setMessages((prev) => [...prev, { role: "coach", text: res.reply, model: res.model_used, audio: res.audio }]);
+      setMessages((prev) => [...prev, { role: "coach", text: res.reply, audio: res.audio }]);
       if (res.audio?.audio_base64) {
         playBase64Audio(res.audio.audio_base64, res.audio.mime_type).catch(() => {});
       }
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "coach", text: `Oops: ${(e as Error).message}` }]);
+      setMessages((prev) => [...prev, { role: "coach", text: `Something went wrong. ${(e as Error).message}` }]);
     } finally {
       setBusy(false);
     }
@@ -231,14 +236,14 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
         const res = await api.coachVoice(blob, user.preferred_language);
         setMessages((prev) => [
           ...prev,
-          { role: "user", text: `🎙️ ${res.transcript}` },
-          { role: "coach", text: res.reply, model: `${res.stt_model} + ${res.model_used}`, audio: res.audio },
+          { role: "user", text: res.transcript },
+          { role: "coach", text: res.reply, audio: res.audio },
         ]);
         if (res.audio?.audio_base64) {
           playBase64Audio(res.audio.audio_base64, res.audio.mime_type).catch(() => {});
         }
       } catch (e) {
-        setMessages((prev) => [...prev, { role: "coach", text: `Voice coach error: ${(e as Error).message}` }]);
+        setMessages((prev) => [...prev, { role: "coach", text: `Could not hear that. ${(e as Error).message}` }]);
       } finally {
         setBusy(false);
       }
@@ -254,7 +259,7 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
       const res = await api.morningBriefing(true);
       setMessages((prev) => [
         ...prev,
-        { role: "coach", text: `🌅 ${res.reply}`, model: "sarvam-105b-conversations + bulbul", audio: res.audio },
+        { role: "coach", text: res.reply, audio: res.audio },
       ]);
       if (res.audio?.audio_base64) {
         playBase64Audio(res.audio.audio_base64, res.audio.mime_type).catch(() => {});
@@ -266,118 +271,92 @@ export default function VoiceCoachPanel({ user }: { user: UserProfile }) {
 
   const quickQuestions = REGIONAL_QUICK_QUESTIONS[user.preferred_language] || REGIONAL_QUICK_QUESTIONS["en-IN"];
 
+  const statusText: Record<CallState, string> = {
+    "": "",
+    calling: t("call_calling", "Calling"),
+    oncall: t("call_on", "On call"),
+    ended: t("call_ended", "Call ended"),
+    failed: t("call_failed", "Couldn't connect. Try again."),
+  };
+
   return (
-    <section aria-label={t("coach_title")} className="dusk-panel rounded-[22px] flex flex-col min-h-[620px] shadow-[0_30px_60px_-34px_rgba(40,20,60,.7)]">
-      <div className="px-6 pt-6 pb-4 flex flex-wrap items-end justify-between gap-3 border-b border-hero-line">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="relative h-12 w-12 shrink-0 rounded-full btn-voice grid place-items-center font-editorial text-xl" aria-hidden="true">
-            मु
-            {callActive && <span className="orb-ring" />}
-          </div>
-          <div className="min-w-0">
-            <p className="hero-kicker">Voice studio · {user.preferred_language}</p>
-            <h2 className="font-editorial font-light text-[26px] leading-tight tracking-[-0.01em]">{t("coach_title")}</h2>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={startLiveCall}
-            aria-pressed={callActive}
-            className={`btn h-10 ${callActive ? "btn-voice orb-pulse" : "btn-cream"}`}
-          >
-            {callActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
-            {callActive ? "End Live Call" : t("coach_live_call")}
+    <section aria-label={t("coach_title")} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="section-title">{t("coach_title")}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={playMorningBriefing} disabled={busy} className="quiet">
+            {t("coach_briefing")}
           </button>
-          <button onClick={playMorningBriefing} disabled={busy} className="btn h-10 glass-soft text-hero-ink">
-            <Sunrise className="w-4 h-4 text-hero-accent" /> {t("coach_briefing")}
+          <button type="button" onClick={startLiveCall} aria-pressed={callActive} className="btn-primary">
+            {callActive ? "End call" : t("coach_live_call")}
           </button>
         </div>
       </div>
 
-      {callStatus && (
-        <div role="status" className="mx-6 mt-4 rounded-xl glass-soft px-4 py-2.5 text-[13px] text-hero-ink-2 flex flex-wrap items-center justify-between gap-2">
-          <span>📞 {callStatus}</span>
-          {livePartial && (
-            <span className="indic-display italic text-hero-ink" lang={user.preferred_language}>
-              &ldquo;{livePartial}&rdquo;
-            </span>
-          )}
-        </div>
-      )}
-
-      <div className="flex-1 px-6 py-5 space-y-3.5 overflow-y-auto max-h-[440px]" aria-live="polite">
-        {messages.map((m, idx) => (
-          <div key={idx} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"} fade-up`}>
-            <div
-              className={`max-w-[82%] px-4 py-3 text-[14.5px] leading-relaxed ${
-                m.role === "user"
-                  ? "rounded-[18px] rounded-br-md bg-hero-ink text-cream-ink"
-                  : "rounded-[18px] rounded-bl-md glass-soft text-hero-ink"
-              }`}
-            >
-              <p className="whitespace-pre-wrap indic-display text-[14.5px]">{m.text}</p>
-              {m.role === "coach" && (m.audio || m.model) && (
-                <div className="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-hero-line">
-                  <span className="font-mono-num text-[11px] text-hero-ink-3">{m.model}</span>
-                  {m.audio?.audio_base64 && (
-                    <button
-                      onClick={() => playBase64Audio(m.audio!.audio_base64, m.audio!.mime_type)}
-                      className="inline-flex items-center gap-1 text-xs text-hero-accent cursor-pointer hover:underline"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" /> {t("btn_speak")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-        {busy && (
-          <div role="status" className="flex items-center gap-2 text-[13px] text-hero-ink-3">
-            <span className="flex gap-1" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <i key={i} className="w-1 h-3 rounded-[3px] bg-hero-accent wave-bar" style={{ animationDelay: `${i * 0.15}s` }} />
-              ))}
-            </span>
-            Munim-ji is checking your numbers &amp; speaking…
-          </div>
+      <div role="status" aria-live="polite">
+        {callState && <p className="notice">{statusText[callState]}</p>}
+        {micError && <p className="notice err">{micError}</p>}
+        {livePartial && (
+          <p className="text-body text-ink-2" lang={user.preferred_language}>
+            {livePartial}
+          </p>
         )}
       </div>
 
-      <div className="px-6 pt-4 pb-6 border-t border-hero-line space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {quickQuestions.map((q) => (
-            <button
-              key={q}
-              onClick={() => sendText(q)}
-              lang={user.preferred_language}
-              className="text-[13px] px-3 py-1.5 rounded-full glass-soft text-hero-ink-2 hover:text-hero-ink cursor-pointer text-left"
-            >
-              {q}
-            </button>
+      <div className="sheet">
+        <ul className="max-h-[440px] overflow-y-auto" aria-live="polite">
+          {messages.map((m, idx) => (
+            <li key={idx} className="border-b border-rule px-5 py-3">
+              <p className="meta">{m.role === "user" ? "You" : "Munim-ji"}</p>
+              <p className="whitespace-pre-wrap text-body text-ink-1">{m.text}</p>
+              {m.role === "coach" && m.audio?.audio_base64 && (
+                <button
+                  type="button"
+                  onClick={() => playBase64Audio(m.audio!.audio_base64, m.audio!.mime_type)}
+                  className="linkbtn min-h-11"
+                >
+                  {t("coach_play_reply", "Play reply")}
+                </button>
+              )}
+            </li>
           ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggleMic}
-            aria-pressed={recording}
-            aria-label={recording ? "Stop recording" : "Ask by voice"}
-            className={`h-11 w-11 shrink-0 rounded-full btn-voice grid place-items-center cursor-pointer ${recording ? "mic-recording" : ""}`}
-          >
-            {recording ? <Square className="w-4 h-4" /> : <Mic className="w-5 h-5" />}
+        </ul>
+        {busy && (
+          <p role="status" className="empty-inline">
+            Munim-ji is checking your numbers.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col items-start">
+        {quickQuestions.map((q) => (
+          <button type="button" key={q} onClick={() => sendText(q)} lang={user.preferred_language} className="linkbtn min-h-11">
+            {q}
           </button>
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && sendText()}
-            placeholder={t("capture_voice_hint")}
-            aria-label={t("capture_voice_hint")}
-            className="flex-1 min-w-0 hero-input px-4 py-2.5 text-sm"
-          />
-          <button onClick={() => sendText()} disabled={busy || !input.trim()} className="btn btn-cream h-11 px-4">
-            <Send className="w-4 h-4" /> {t("btn_log")}
-          </button>
-        </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleMic}
+          aria-pressed={recording}
+          aria-label={recording ? "Stop recording" : t("btn_speak")}
+          className="quiet"
+        >
+          {recording ? <Square aria-hidden="true" size={18} strokeWidth={1.75} /> : <Mic aria-hidden="true" size={18} strokeWidth={1.75} />}
+        </button>
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && sendText()}
+          placeholder={t("coach_ask_hint", "Ask about your money")}
+          aria-label={t("coach_ask_hint", "Ask about your money")}
+          className="input min-w-0 flex-1"
+        />
+        <button type="button" onClick={() => sendText()} disabled={busy || !input.trim()} className="quiet">
+          {t("coach_ask", "Ask")}
+        </button>
       </div>
     </section>
   );

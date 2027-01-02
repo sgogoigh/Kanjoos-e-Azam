@@ -1,22 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Database,
-  ExternalLink,
-  LogOut,
-  Mic,
-  Plug,
-  Send,
-  ShieldCheck,
-  Square,
-  Trash2,
-  User as UserIcon,
-  Volume2,
-} from "lucide-react";
+import { Section } from "@/components/PreferencesPanel";
 import { api, API_BASE } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { playBase64Audio } from "@/lib/platform";
@@ -30,8 +15,6 @@ interface Props {
   onLogout: () => void;
 }
 
-type SettingsTab = "account" | "integrations" | "voice_bots";
-
 export default function SettingsPanel({
   user,
   googleConfigured,
@@ -40,7 +23,6 @@ export default function SettingsPanel({
   onLogout,
 }: Props) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<SettingsTab>("account");
   const [banner, setBanner] = useState<string | null>(null);
 
   // Account & Profile
@@ -95,7 +77,7 @@ export default function SettingsPanel({
     try {
       const updated = await api.updateProfile(displayName.trim());
       onUserUpdated(updated);
-      notify("Account display name updated.");
+      notify("Name updated.");
     } finally {
       setSavingProfile(false);
     }
@@ -108,8 +90,8 @@ export default function SettingsPanel({
     await onRefreshWorkspace();
     notify(
       scope === "expenses"
-        ? "Cleared all transactions, nudges & cool-off items. Your preferences & goal jars remain intact."
-        : "Full account factory reset complete — restarting onboarding."
+        ? "Expenses, nudges and cool-off items cleared. Preferences and goals are unchanged."
+        : "Account reset. Setup starts again."
     );
   }
 
@@ -117,7 +99,7 @@ export default function SettingsPanel({
     const res = await api.seedDemo();
     onUserUpdated(res.user);
     await onRefreshWorkspace();
-    notify("Demo Indian dataset restored (expenses, goals, Splitwise group, Cool-Off Vault & subscriptions).");
+    notify("Sample data added.");
   }
 
   async function toggleCloneRecord() {
@@ -145,9 +127,9 @@ export default function SettingsPanel({
     try {
       await api.createVoiceClone(cloneSample, cloneName, cloneConsent, cloneGender, user.preferred_language);
       setCloneStatus(await api.voiceCloneStatus());
-      notify(`Cloned voice "${cloneName}" created via Sarvam Voice Cloning.`);
+      notify(`Voice "${cloneName}" created.`);
     } catch (e) {
-      notify(`Voice cloning error: ${(e as Error).message}`);
+      notify(`Could not create the voice: ${(e as Error).message}`);
     } finally {
       setCloneBusy(false);
     }
@@ -167,394 +149,279 @@ export default function SettingsPanel({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Masthead */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="ledger-kicker">02 · ACCOUNT, INTEGRATIONS &amp; DATA CONTROLS</p>
-          <h2 className="font-editorial font-light text-[30px] sm:text-[36px] leading-tight tracking-[-0.02em] mt-1.5">{t("nav_settings")}</h2>
-          <p className="text-[13.5px] text-ink-2 mt-1 max-w-3xl">
-            Manage your profile, Google Sign-In, connected MCP/Splitwise adapters, voice cloning, webhooks, and data resets.
-          </p>
-        </div>
-        <button
-          onClick={onLogout}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-verm/40 text-verm-ink px-3.5 py-2 text-xs font-medium hover:bg-verm-soft cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" /> {t("btn_sign_out")}
-        </button>
-      </div>
+    <div className="stack min-w-0" role="group" aria-label={t("nav_settings")}>
+      <p className="notice" role="status">
+        {banner}
+      </p>
 
-      {/* Architectural Underlined Sub-Tabs */}
-      <div className="flex flex-wrap border-b border-line gap-2">
-        {(
-          [
-            ["account", "Account & Data Resets"],
-            ["integrations", "Connected Apps & APIs"],
-            ["voice_bots", "Voice Clone & Chat Bots"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            data-active={tab === id}
-            onClick={() => setTab(id)}
-            className="editorial-tab"
-          >
-            {label}
+      <Section title={t("account_title", "Account")} open>
+        <p className="text-sub">
+          {t("greeting_namaste")}, {user.name}.
+        </p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field-label flex-1 min-w-48">
+            Display name
+            <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </label>
+          <button type="button" className="quiet" onClick={handleSaveProfile} disabled={savingProfile}>
+            {savingProfile ? "Updating" : "Update name"}
           </button>
-        ))}
-      </div>
-
-      {banner && (
-        <div className="ledger-sheet px-4 py-3 border-l-[3px] border-l-jade text-xs font-medium">
-          {banner}
         </div>
-      )}
+        <dl className="dl">
+          <dt>Email</dt>
+          <dd className="break-all">{user.email}</dd>
+          <dt>Google sign-in</dt>
+          <dd>{googleConfigured ? "Available" : "Not set up"}</dd>
+        </dl>
+        <button type="button" className="quiet" onClick={onLogout}>
+          {t("btn_sign_out")}
+        </button>
+      </Section>
 
-      {/* TAB A: ACCOUNT PROFILE & DESTRUCTIVE DATA RESETS */}
-      {tab === "account" && (
-        <div className="space-y-5">
-          <section className="ledger-sheet p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <UserIcon className="w-4 h-4 text-jade-ink" />
-              <h3 className="font-editorial text-xl">Profile &amp; Authentication</h3>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="ledger-kicker">DISPLAY NAME</label>
-                <div className="flex gap-2">
-                  <input
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="flex-1 ledger-input px-3 py-2 text-sm"
-                  />
-                  <button
-                    onClick={handleSaveProfile}
-                    disabled={savingProfile}
-                    className="btn btn-ink h-10 px-4"
-                  >
-                    {savingProfile ? "..." : "Update"}
-                  </button>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="ledger-kicker">REGISTERED EMAIL</label>
-                <div className="ledger-input px-3 py-2 text-sm font-mono-num flex items-center justify-between">
-                  <span className="truncate">{user.email}</span>
-                  <span className="text-xs font-medium text-jade-ink inline-flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> {googleConfigured ? "Google OAuth Ready" : "Local JWT"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Segregated Data Management & Reset Zone */}
-          <section className="ledger-sheet p-5 space-y-4 border-l-[3px] border-l-verm">
-            <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-verm-ink" />
-              <div>
-                <p className="ledger-kicker">DATA MANAGEMENT &amp; DESTRUCTIVE RESETS</p>
-                <h3 className="font-editorial text-xl">Reset Ledger or Factory-Reset Account</h3>
-              </div>
-            </div>
-
-            <div className="divide-y divide-line">
-              <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">Seed Realistic Demo Data</p>
-                  <p className="text-xs text-ink-3">
-                    Populate realistic Indian expenses, Cool-Off items, Splitwise flatmates &amp; subscriptions (runs only if ledger is empty).
-                  </p>
-                </div>
-                <button
-                  onClick={handleSeedDemo}
-                  className="rounded-lg border border-line-strong bg-well px-3.5 py-2 text-xs font-medium cursor-pointer"
-                >
-                  Seed Demo Data
-                </button>
-              </div>
-
-              <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">Clear Expenses &amp; Activity Ledger</p>
-                  <p className="text-xs text-ink-3">
-                    Deletes logged expenses, nudges, Udhaar splits &amp; Cool-Off items. Keeps your Preferences, Language, Theme &amp; Goal Jars untouched.
-                  </p>
-                </div>
-                {confirmScope === "expenses" ? (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setConfirmScope(null)}
-                      className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleReset("expenses")}
-                      className="btn btn-voice h-10 px-4"
-                    >
-                      Confirm Clear Ledger
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmScope("expenses")}
-                    className="rounded-lg border border-verm/40 text-verm-ink px-3.5 py-2 text-xs font-medium hover:bg-verm-soft cursor-pointer"
-                  >
-                    Clear Expenses
-                  </button>
-                )}
-              </div>
-
-              <div className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-verm-ink flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4" /> Full Account Reset (Factory Wipe)
-                  </p>
-                  <p className="text-xs text-ink-3">
-                    Wipes all expenses, goal jars, shared groups, vault documents, subscriptions, and preferences, then restarts onboarding.
-                  </p>
-                </div>
-                {confirmScope === "full" ? (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setConfirmScope(null)}
-                      className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleReset("full")}
-                      className="btn btn-voice h-10 px-4"
-                    >
-                      Yes, Wipe Everything
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmScope("full")}
-                    className="btn btn-voice h-10 px-4"
-                  >
-                    Full Account Reset
-                  </button>
-                )}
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* TAB B: CONNECTED APPS (ZOMATO/SWIGGY MCP + SPLITWISE API) */}
-      {tab === "integrations" && (
-        <div className="space-y-5">
-          <section className="ledger-sheet p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Plug className="w-4 h-4 text-indigo-ink" />
-              <div>
-                <p className="ledger-kicker">MODEL CONTEXT PROTOCOL (MCP) ADAPTERS</p>
-                <h3 className="font-editorial text-xl">Zomato, Swiggy &amp; Instamart Connectors</h3>
-              </div>
-            </div>
-            <div className="grid sm:grid-cols-3 gap-3">
-              {mcpConns.map((c) => (
-                <div key={c.provider} className="rounded-xl border border-line bg-well p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="ledger-kicker font-mono-num">{c.provider}</span>
-                    <span className="font-mono-num text-xs px-2 py-0.5 rounded border border-line-strong">
-                      {c.mode === "live_mcp" ? "LIVE MCP" : "SANDBOX"}
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        const next = c.mode === "sandbox" ? "live_mcp" : "sandbox";
-                        await api.updateMCP(c.provider, next);
-                        setMcpConns((await api.listMCP()).connections);
-                        notify(`${c.provider.toUpperCase()} switched to ${next}.`);
-                      }}
-                      className="flex-1 rounded-lg bg-sheet border border-line px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      Toggle Mode
-                    </button>
-                    <button
-                      onClick={async () => {
-                        const r = await api.startMCPOAuth(c.provider);
-                        window.open(r.authorize_url, "_blank", "noopener,noreferrer");
-                        notify(r.note);
-                      }}
-                      className="rounded-lg bg-[var(--accent-indigo)] text-hero-ink px-2.5 py-1.5 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      OAuth <ExternalLink className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="ledger-sheet p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="ledger-kicker">SPLITWISE REST API v3.0</p>
-                <h3 className="font-editorial text-xl">Splitwise Account Connection</h3>
-              </div>
-              <button
-                onClick={async () => {
-                  const next = swMode === "sandbox" ? "live" : "sandbox";
-                  await api.updateSplitwiseConfig(next);
-                  setSwMode(next);
-                  notify(`Splitwise connector switched to ${next.toUpperCase()}.`);
-                }}
-                className="rounded-lg border border-line-strong bg-well px-3 py-1.5 text-xs font-mono-num font-medium cursor-pointer"
-              >
-                MODE: {swMode.toUpperCase()}
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="password"
-                value={swKeyInput}
-                onChange={(e) => setSwKeyInput(e.target.value)}
-                placeholder={swKeyConfigured ? "Splitwise API key stored (paste to replace)" : "Paste Splitwise Personal API Key"}
-                className="flex-1 min-w-[220px] ledger-input px-3 py-2 text-xs"
-              />
-              <button
-                onClick={async () => {
-                  await api.updateSplitwiseConfig("live", swKeyInput);
-                  setSwMode("live");
-                  if (swKeyInput) setSwKeyConfigured(true);
-                  setSwKeyInput("");
-                  notify("Splitwise API key saved.");
-                }}
-                className="btn btn-ink h-10 px-4"
-              >
-                Save API Key
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* TAB C: CONSENT VOICE CLONING & WHATSAPP / TELEGRAM BOTS */}
-      {tab === "voice_bots" && (
-        <div className="space-y-5">
-          <section className="ledger-sheet p-5 space-y-4">
-            <div>
-              <p className="ledger-kicker">SARVAM VOICE CLONING (EXPLICIT CONSENT)</p>
-              <h3 className="font-editorial text-xl">Custom Reminder Voice</h3>
-            </div>
-            <label className="flex items-start gap-2.5 rounded-lg bg-brass-soft border border-line p-3 text-xs cursor-pointer">
-              <input type="checkbox" checked={cloneConsent} onChange={(e) => setCloneConsent(e.target.checked)} className="mt-0.5" />
+      <Section title={t("connected_apps_title", "Connected apps")}>
+        <ul className="rows">
+          {mcpConns.map((c) => (
+            <li key={c.provider} className="flex-wrap items-center">
               <span>
-                <strong>Explicit Consent:</strong> I confirm this voice belongs to me or a consenting family member for personal savings reminders.
+                <span className="text-ink-1 capitalize">{c.provider}</span>
+                <span className="block meta">{c.mode === "live_mcp" ? "Live" : "Sample data"}</span>
               </span>
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <input value={cloneName} onChange={(e) => setCloneName(e.target.value)} className="flex-1 min-w-[160px] ledger-input px-3 py-2 text-xs" />
-              <select value={cloneGender} onChange={(e) => setCloneGender(e.target.value)} className="ledger-input px-3 py-2 text-xs font-medium">
+              <span className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="linkbtn min-h-11"
+                  onClick={async () => {
+                    const next = c.mode === "sandbox" ? "live_mcp" : "sandbox";
+                    await api.updateMCP(c.provider, next);
+                    setMcpConns((await api.listMCP()).connections);
+                    notify(`${c.provider} now uses ${next === "live_mcp" ? "live data" : "sample data"}.`);
+                  }}
+                >
+                  {c.mode === "sandbox" ? "Use live data" : "Use sample data"}
+                </button>
+                <button
+                  type="button"
+                  className="linkbtn min-h-11"
+                  onClick={async () => {
+                    const r = await api.startMCPOAuth(c.provider);
+                    window.open(r.authorize_url, "_blank", "noopener,noreferrer");
+                    notify(r.note);
+                  }}
+                >
+                  Connect account
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="section-title">Splitwise</h3>
+        <p className="label">{swMode === "live" ? "Using your live account." : "Using sample data."}</p>
+        <button
+          type="button"
+          className="linkbtn min-h-11"
+          onClick={async () => {
+            const next = swMode === "sandbox" ? "live" : "sandbox";
+            await api.updateSplitwiseConfig(next);
+            setSwMode(next);
+            notify(next === "live" ? "Splitwise now uses your live account." : "Splitwise now uses sample data.");
+          }}
+        >
+          {swMode === "sandbox" ? "Use live account" : "Use sample data"}
+        </button>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field-label flex-1 min-w-52">
+            Splitwise API key
+            <input
+              className="input"
+              type="password"
+              value={swKeyInput}
+              onChange={(e) => setSwKeyInput(e.target.value)}
+              placeholder={swKeyConfigured ? "Key saved. Paste to replace." : "Paste your personal key"}
+            />
+          </label>
+          <button
+            type="button"
+            className="quiet"
+            onClick={async () => {
+              await api.updateSplitwiseConfig("live", swKeyInput);
+              setSwMode("live");
+              if (swKeyInput) setSwKeyConfigured(true);
+              setSwKeyInput("");
+              notify("Splitwise key saved.");
+            }}
+          >
+            Save key
+          </button>
+        </div>
+      </Section>
+
+      <Section title={t("custom_voice_title", "Custom reminder voice")}>
+        <label className="check min-h-11">
+          <input type="checkbox" checked={cloneConsent} onChange={(e) => setCloneConsent(e.target.checked)} />
+          <span>I confirm this voice is mine, or a family member who agreed to it, for savings reminders.</span>
+        </label>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="field-label">
+            Voice name
+            <input className="input" value={cloneName} onChange={(e) => setCloneName(e.target.value)} />
+          </label>
+          <label className="field-label">
+            Voice type
+            <span className="select-wrap w-full">
+              <select className="select" value={cloneGender} onChange={(e) => setCloneGender(e.target.value)}>
                 <option value="male">Male</option>
                 <option value="female">Female</option>
               </select>
+            </span>
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="quiet" aria-pressed={cloneRecording} onClick={toggleCloneRecord}>
+            {cloneRecording ? "Stop recording" : cloneSample ? "Record again" : "Record a 10 second sample"}
+          </button>
+          <button type="button" className="quiet" onClick={handleCreateClone} disabled={cloneBusy || !cloneConsent || !cloneSample}>
+            {cloneBusy ? "Creating" : "Create voice"}
+          </button>
+        </div>
+        {Boolean(cloneStatus?.has_cloned_voice) && (
+          <div className="space-y-2">
+            <p className="label">Current voice: {String(cloneStatus?.cloned_voice_name)}</p>
+            <label className="field-label">
+              Test sentence
+              <input className="input" value={cloneTestText} onChange={(e) => setCloneTestText(e.target.value)} />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
               <button
-                onClick={toggleCloneRecord}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-hero-ink cursor-pointer ${
-                  cloneRecording ? "bg-verm-ink" : "bg-verm-ink"
-                }`}
+                type="button"
+                className="quiet"
+                onClick={async () => {
+                  const res = await api.speakClonedVoice(cloneTestText, user.preferred_language);
+                  await playBase64Audio(res.audio_base64, res.mime_type);
+                }}
               >
-                {cloneRecording ? <Square className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                {cloneRecording ? "Stop Sample" : cloneSample ? "Re-record 10s" : "Record 10s Sample"}
+                Play
               </button>
               <button
-                onClick={handleCreateClone}
-                disabled={cloneBusy || !cloneConsent || !cloneSample}
-                className="btn btn-ink h-10 px-4 disabled:opacity-40"
+                type="button"
+                className="linkbtn muted min-h-11"
+                onClick={async () => {
+                  await api.deleteVoiceClone();
+                  setCloneStatus(await api.voiceCloneStatus());
+                  notify("Voice removed.");
+                }}
               >
-                {cloneBusy ? "Cloning..." : "Create Voice"}
+                Remove voice
               </button>
             </div>
-            {Boolean(cloneStatus?.has_cloned_voice) && (
-              <div className="rounded-lg bg-jade-soft border border-line p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="inline-flex items-center gap-1.5 text-jade-ink">
-                    <CheckCircle2 className="w-4 h-4" /> Active: {String(cloneStatus?.cloned_voice_name)}
-                  </span>
-                  <button
-                    onClick={async () => {
-                      await api.deleteVoiceClone();
-                      setCloneStatus(await api.voiceCloneStatus());
-                      notify("Cloned voice removed.");
-                    }}
-                    className="inline-flex items-center gap-1 text-verm-ink cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Remove
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <input value={cloneTestText} onChange={(e) => setCloneTestText(e.target.value)} className="flex-1 ledger-input px-3 py-1.5 text-xs" />
-                  <button
-                    onClick={async () => {
-                      const res = await api.speakClonedVoice(cloneTestText, user.preferred_language);
-                      await playBase64Audio(res.audio_base64, res.mime_type);
-                    }}
-                    className="btn btn-jade h-10 px-4"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" /> Speak
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
+          </div>
+        )}
+      </Section>
 
-          <section className="ledger-sheet p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Bot className="w-4 h-4 text-jade-ink" />
-              <div>
-                <p className="ledger-kicker">MESSAGING WEBHOOK BRIDGE</p>
-                <h3 className="font-editorial text-xl">WhatsApp &amp; Telegram Quick-Log Bots</h3>
-              </div>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-2 font-mono-num text-xs">
-              <div className="rounded-lg bg-well border border-line p-2.5 truncate">
-                WA: {API_BASE}/api/bot/whatsapp/webhook
-              </div>
-              <div className="rounded-lg bg-well border border-line p-2.5 truncate">
-                TG: {API_BASE}/api/bot/telegram/webhook
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={botChannel}
-                onChange={(e) => setBotChannel(e.target.value as "whatsapp" | "telegram")}
-                className="ledger-input px-3 py-2 text-xs font-medium"
-              >
+      <Section title={t("chat_bots_title", "WhatsApp and Telegram")}>
+        <dl className="dl">
+          <dt>WhatsApp address</dt>
+          <dd className="break-all">{API_BASE}/api/bot/whatsapp/webhook</dd>
+          <dt>Telegram address</dt>
+          <dd className="break-all">{API_BASE}/api/bot/telegram/webhook</dd>
+        </dl>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field-label">
+            Channel
+            <span className="select-wrap">
+              <select className="select" value={botChannel} onChange={(e) => setBotChannel(e.target.value as "whatsapp" | "telegram")}>
                 <option value="whatsapp">WhatsApp</option>
                 <option value="telegram">Telegram</option>
               </select>
-              <input
-                value={botInput}
-                onChange={(e) => setBotInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleBotSim()}
-                className="flex-1 min-w-[180px] ledger-input px-3 py-2 text-xs"
-              />
-              <button
-                onClick={handleBotSim}
-                disabled={botBusy}
-                className="btn btn-ink h-10 px-4"
-              >
-                <Send className="w-3.5 h-3.5" /> Test Bot
+            </span>
+          </label>
+          <label className="field-label flex-1 min-w-48">
+            Test message
+            <input className="input" value={botInput} onChange={(e) => setBotInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleBotSim()} />
+          </label>
+          <button type="button" className="quiet" onClick={handleBotSim} disabled={botBusy}>
+            Send test
+          </button>
+        </div>
+        {botHistory.length > 0 && (
+          <ul className="rows">
+            {botHistory.map((h, i) => (
+              <li key={i} className="flex-col items-start">
+                <span>
+                  {h.channel === "whatsapp" ? "WhatsApp" : "Telegram"}: {h.user}
+                </span>
+                <span>{h.reply}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title={t("your_data_title", "Your data")}>
+        <div className="space-y-2">
+          <p className="label">Add sample expenses, goals and a shared group. Works only when the ledger is empty.</p>
+          <button type="button" className="quiet" onClick={handleSeedDemo}>
+            Add sample data
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <p className="label">Delete expenses, nudges, udhaar and cool-off items. Preferences and goals stay.</p>
+          {confirmScope === "expenses" ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="quiet" onClick={() => handleReset("expenses")}>
+                Confirm delete expenses
+              </button>
+              <button type="button" className="linkbtn muted min-h-11" onClick={() => setConfirmScope(null)}>
+                Cancel
               </button>
             </div>
-            {botHistory.map((h, i) => (
-              <div key={i} className="rounded-lg bg-well border border-line p-3 text-xs space-y-1">
-                <p className="font-medium">[{h.channel.toUpperCase()}] {h.user}</p>
-                <p className="text-jade-ink font-medium">{h.reply}</p>
-              </div>
-            ))}
-          </section>
+          ) : (
+            <button type="button" className="quiet" onClick={() => setConfirmScope("expenses")}>
+              Delete expenses
+            </button>
+          )}
         </div>
-      )}
+
+        <div className="space-y-2">
+          <p className="label">
+            Delete everything: expenses, goals, shared groups, documents, subscriptions and preferences. Setup then starts again.
+          </p>
+          {confirmScope === "full" ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="notice err">This cannot be undone.</p>
+              <button type="button" className="quiet whitespace-nowrap" onClick={() => handleReset("full")}>
+                Delete all
+              </button>
+              <button type="button" className="linkbtn muted min-h-11" onClick={() => setConfirmScope(null)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="quiet" onClick={() => setConfirmScope("full")}>
+              Delete everything
+            </button>
+          )}
+        </div>
+      </Section>
+
+      <Section title={t("about_title", "About")}>
+        <p className="label">Kanjoos runs on models from Sarvam AI.</p>
+        <dl className="dl">
+          <dt>Speech to text</dt>
+          <dd>Saaras v4</dd>
+          <dt>Spoken replies</dt>
+          <dd>Bulbul</dd>
+          <dt>Reading entries and coaching</dt>
+          <dd>Sarvam-105B</dd>
+          <dt>Sorting need, want and impulse</dt>
+          <dd>Sarvam Prism</dd>
+          <dt>Translation</dt>
+          <dd>Mayura, Sarvam Translate</dd>
+          <dt>Reading bills</dt>
+          <dd>Sarvam Vision</dd>
+        </dl>
+      </Section>
     </div>
   );
 }

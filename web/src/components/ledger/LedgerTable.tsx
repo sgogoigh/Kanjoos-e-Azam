@@ -1,6 +1,7 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 import { formatINR, TIER_LABEL, timeOf } from "@/lib/format";
 import type { QueuedEntry } from "@/lib/offlineQueue";
 import type { Expense } from "@/types/api";
@@ -26,6 +27,7 @@ function tierSplit(e: Expense) {
 
 /** A ruled ledger sheet: time, entry, bucket, and the money column behind a double rule. */
 export default function LedgerTable({ title, meta, rows, queued = [], newIds, undoId, onUndo, footer, headingLevel = 2, lang }: Props) {
+  const { t } = useI18n();
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
     <section className="sheet">
@@ -59,7 +61,7 @@ export default function LedgerTable({ title, meta, rows, queued = [], newIds, un
                 <span className="note">Waiting to sync</span>
               </td>
               <td className="b hide-narrow">Waiting to sync</td>
-              <td className="amt num">...</td>
+              <td className="amt num">…</td>
             </tr>
           ))}
           {rows.map((e) => {
@@ -92,7 +94,7 @@ export default function LedgerTable({ title, meta, rows, queued = [], newIds, un
                   {undoId === e.id && onUndo && (
                     <span className="show-narrow">
                       <button type="button" className="linkbtn" onClick={() => onUndo(e.id)}>
-                        <Undo2 aria-hidden="true" size={14} strokeWidth={1.75} /> Undo
+                        <Undo2 aria-hidden="true" size={14} strokeWidth={1.75} /> {t("btn_undo", "Undo")}
                       </button>
                     </span>
                   )}
@@ -102,7 +104,7 @@ export default function LedgerTable({ title, meta, rows, queued = [], newIds, un
                   {undoId === e.id && onUndo && (
                     <span className="block mt-1">
                       <button type="button" className="linkbtn" onClick={() => onUndo(e.id)}>
-                        <Undo2 aria-hidden="true" size={14} strokeWidth={1.75} /> Undo
+                        <Undo2 aria-hidden="true" size={14} strokeWidth={1.75} /> {t("btn_undo", "Undo")}
                       </button>
                     </span>
                   )}

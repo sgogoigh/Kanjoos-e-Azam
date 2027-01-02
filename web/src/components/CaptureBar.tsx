@@ -33,9 +33,9 @@ function loggedMsg(count: number) {
 const MIC_DENIED = "Microphone is off. Type instead, or allow it in browser settings.";
 const NO_AMOUNT = "No amount found. Try: Blinkit 240 doodh aur chips";
 
-function micMessage(e: unknown) {
+function micMessage(e: unknown, denied = MIC_DENIED) {
   const name = (e as { name?: string })?.name || "";
-  return name === "NotAllowedError" || name === "SecurityError" || name === "NotFoundError" ? MIC_DENIED : `Couldn't start the microphone. ${(e as Error).message}`;
+  return name === "NotAllowedError" || name === "SecurityError" || name === "NotFoundError" ? denied : `Couldn't start the microphone. ${(e as Error).message}`;
 }
 
 const REGIONAL_SAMPLES: Record<string, string[]> = {
@@ -278,7 +278,7 @@ export default function CaptureBar({ user, onExpenseAdded, onQueued }: Props) {
         };
         return;
       } catch (e) {
-        setError(micMessage(e));
+        setError(micMessage(e, t("mic_denied", MIC_DENIED)));
         stopLiveDictation();
         return;
       }
@@ -318,7 +318,7 @@ export default function CaptureBar({ user, onExpenseAdded, onQueued }: Props) {
       mr.start();
       setRecording(true);
     } catch (e) {
-      setError(micMessage(e));
+      setError(micMessage(e, t("mic_denied", MIC_DENIED)));
     }
   }
 

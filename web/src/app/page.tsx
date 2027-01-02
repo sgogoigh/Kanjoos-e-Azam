@@ -317,12 +317,12 @@ function KanjoosWorkspace({
         <p className="banner" role="status">
           <WifiOff aria-hidden="true" size={16} strokeWidth={1.75} />
           {queued.length
-            ? `Offline. ${queued.length === 1 ? "1 entry" : `${queued.length} entries`} will sync later.`
+            ? t("offline_entries", "Offline. {n} will sync later.").replace("{n}", queued.length === 1 ? "1 entry" : `${queued.length} entries`)
             : t("offline_queue_banner")}
         </p>
       )}
-      <main id="main" className={tab === "ledger" ? "" : "page page-single"}>
-        <div className={tab === "ledger" ? "" : "stack"}>
+      <main id="main" className={tab === "ledger" || tab === "buckets" ? "" : "page page-single"}>
+        <div className={tab === "ledger" || tab === "buckets" ? "" : "stack"}>
         {toast && (
           <div role="status" className="toast">
             <span>{toast}</span>
@@ -358,7 +358,12 @@ function KanjoosWorkspace({
         )}
 
         {tab === "tools" && (
+          <>
+          <div className="head mb-0">
+            <h1>{t("nav_tools")}</h1>
+          </div>
           <ToolsList rows={toolRows} open={route.tool} onToggle={(tool) => go({ dest: "tools", tool })} renderTool={renderTool} />
+          </>
         )}
 
         {tab === "settings" && (

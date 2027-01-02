@@ -50,5 +50,15 @@
   "transit_detect_gps",
   "transit_pref_label",
   "transit_title",
-  "udhaar_owed"
+  "udhaar_owed",
+  "nav_ledger",
+  "nav_tools",
+  "btn_hold_speak",
+  "btn_release_log",
+  "btn_undo",
+  "heard_label",
+  "left_today",
+  "empty_ledger",
+  "offline_entries",
+  "mic_denied"
 ]
