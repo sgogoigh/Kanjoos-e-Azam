@@ -18,7 +18,7 @@ import { formatINR, REGIONAL_VOICE_HINTS } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { enqueueOfflineExpense, flushOfflineQueue, listOfflineQueue, newOfflineRequestId } from "../lib/offlineQueue";
 import { COLORS } from "../theme/colors";
-import { FONTS, HERO, PALETTE, TYPE, WEIGHT } from "../theme/tokens";
+import { FONTS, HERO, LEGACY_TYPE as TYPE, PALETTE, WEIGHT } from "../theme/tokens";
 import type { DashboardSummary, Nudge, UserProfile } from "../types/api";
 
 interface Props {

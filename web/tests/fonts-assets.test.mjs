@@ -1,80 +1,86 @@
-// (c) Fonts are self-hosted through next/font (no Google CDN link).
-// (d) The custom background SVGs exist, are small, and are referenced by the stylesheet.
+// Fonts are self-hosted through next/font/local (docs/ANTI_SLOP_REDESIGN_PLAN.md 4.1, open decision 3):
+// no network font fetch at build time, one family per script with a unicode-range, weights 400 and 500.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, resolve as resolvePath } from "node:path";
 import { SRC, WEB_ROOT, read, rel, walk } from "./helpers.mjs";
 
 const layout = read("src/app/layout.tsx");
+const fonts = read("src/app/fonts.ts");
 const css = read("src/app/globals.css");
+const FONT_DIR = join(WEB_ROOT, "public", "fonts");
 
-test("layout.tsx loads fonts with next/font/google", () => {
-  assert.match(layout, /from "next\/font\/google"/);
-  for (const fn of ["Fraunces", "Plus_Jakarta_Sans", "JetBrains_Mono", "Noto_Sans_Devanagari"]) {
-    assert.match(layout, new RegExp(`\\b${fn}\\(`), `${fn} not loaded`);
-  }
-  for (const fn of ["Noto_Sans_Tamil", "Noto_Sans_Telugu", "Noto_Sans_Bengali", "Noto_Sans_Kannada", "Noto_Sans_Malayalam", "Noto_Sans_Gujarati"]) {
-    assert.match(layout, new RegExp(`\\b${fn}\\(`), `${fn} not loaded`);
-  }
-});
+const calls = [...fonts.matchAll(/export const (\w+) = localFont\(\{([\s\S]*?)\n\}\);/g)].map((m) => ({ name: m[1], body: m[2] }));
 
-test("no Google Fonts CDN link anywhere in the web source", () => {
+test("no next/font/google import and no Google Fonts CDN anywhere in the web source", () => {
   for (const f of walk(SRC, [".tsx", ".ts", ".css"])) {
     const text = readFileSync(f, "utf8");
-    assert.equal(/fonts\.(googleapis|gstatic)\.com/.test(text), false, `${rel(f)} still references the Google Fonts CDN`);
+    assert.doesNotMatch(text, /next\/font\/google/, `${rel(f)} imports next/font/google`);
+    assert.doesNotMatch(text, /fonts\.(googleapis|gstatic)\.com/, `${rel(f)} references the Google Fonts CDN`);
   }
   assert.doesNotMatch(layout, /<link[^>]+stylesheet/);
 });
 
-test("font weights stop at 500 and Fraunces carries an italic", () => {
-  for (const m of layout.matchAll(/weight:\s*\[([^\]]*)\]/g)) {
-    for (const w of m[1].match(/\d+/g)) assert.ok(Number(w) <= 500, `weight ${w} loaded`);
-  }
-  assert.match(layout, /Fraunces\(\{[^}]*style:\s*\["normal",\s*"italic"\]/s);
+test("fonts.ts loads every family with next/font/local", () => {
+  assert.match(fonts, /import localFont from "next\/font\/local"/);
+  assert.ok(calls.length >= 12, `found ${calls.length} localFont calls`);
 });
 
-test("only Latin and Devanagari fonts are preloaded", () => {
-  const calls = [...layout.matchAll(/(Noto_Sans_\w+)\(\{([^}]*)\}\)/gs)];
-  assert.ok(calls.length >= 7);
-  for (const [, fn, body] of calls) {
-    if (fn === "Noto_Sans_Devanagari") assert.doesNotMatch(body, /preload:\s*false/);
-    else assert.match(body, /preload:\s*false/, `${fn} should not be preloaded`);
+const SCRIPTS = ["devanagari", "bengali", "gurmukhi", "gujarati", "oriya", "tamil", "telugu", "kannada", "malayalam"];
+
+test("Bricolage, Noto Sans and the 9 Noto script subsets (Gurmukhi and Odia included) are present", () => {
+  const files = readdirSync(FONT_DIR);
+  const need = ["bricolage-grotesque-latin", "noto-sans-latin", "noto-sans-latin-ext", ...SCRIPTS.map((s) => `noto-sans-${s}-${s}`)];
+  for (const base of need) {
+    for (const w of ["400", "500"]) assert.ok(files.includes(`${base}-${w}.woff2`), `${base}-${w}.woff2 missing`);
   }
 });
 
-test("every --font-* variable the stylesheet uses is defined by a next/font call", () => {
-  const defined = new Set([...layout.matchAll(/variable:\s*"(--font-[\w-]+)"/g)].map((m) => m[1]));
+test("every font file referenced by fonts.ts exists, is woff2 and stays under 60 KB", () => {
+  const paths = [...fonts.matchAll(/path:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(paths.length >= 24);
+  for (const p of paths) {
+    const abs = resolvePath(dirname(join(SRC, "app", "fonts.ts")), p);
+    assert.ok(existsSync(abs), `${p} missing`);
+    assert.ok(abs.startsWith(FONT_DIR), `${p} is outside public/fonts`);
+    const head = readFileSync(abs).subarray(0, 4).toString("latin1");
+    assert.equal(head, "wOF2", `${p} is not a woff2 file`);
+    assert.ok(statSync(abs).size < 60 * 1024, `${p} is ${statSync(abs).size} bytes`);
+  }
+});
+
+test("each family declares a unicode-range and only weights 400 and 500", () => {
+  for (const c of calls) {
+    assert.match(c.body, /prop:\s*"unicode-range",\s*value:\s*"U\+[0-9A-F]/i, `${c.name} has no unicode-range`);
+    for (const m of c.body.matchAll(/weight:\s*"(\d+)"/g)) assert.ok(["400", "500"].includes(m[1]), `${c.name} loads weight ${m[1]}`);
+    assert.doesNotMatch(c.body, /style:\s*"italic"/, `${c.name} loads an italic`);
+  }
+});
+
+test("only Latin, Latin-ext and Devanagari are preloaded", () => {
+  const preloaded = calls.filter((c) => /preload:\s*true/.test(c.body)).map((c) => c.name).sort();
+  assert.deepEqual(preloaded, ["bricolage", "notoDevanagari", "notoLatin", "notoLatinExt"]);
+});
+
+test("OFL licence text ships beside the font files", () => {
+  for (const name of ["OFL-Noto.txt", "OFL-BricolageGrotesque.txt"]) {
+    const p = join(FONT_DIR, name);
+    assert.ok(existsSync(p), `${name} missing`);
+    assert.match(readFileSync(p, "utf8"), /SIL Open Font License, Version 1\.1/);
+  }
+});
+
+test("every --font-* variable the stylesheet uses is defined in fonts.ts, and layout applies them", () => {
+  const defined = new Set([...fonts.matchAll(/variable:\s*"(--font-[\w-]+)"/g)].map((m) => m[1]));
   const used = new Set([...css.matchAll(/var\((--font-[\w-]+)\)/g)].map((m) => m[1]));
-  assert.ok(used.size >= 8);
-  for (const v of used) assert.ok(defined.has(v), `${v} used in globals.css but not defined in layout.tsx`);
+  assert.ok(used.size >= 10, `stylesheet uses only ${used.size} font variables`);
+  for (const v of used) assert.ok(defined.has(v), `${v} used in globals.css but not defined in fonts.ts`);
+  assert.match(layout, /import \{ FONT_VARIABLES \} from "\.\/fonts"/);
   assert.match(layout, /className=\{FONT_VARIABLES\}/);
 });
 
-const BACKGROUNDS = ["jharokha-dusk.svg", "jaali-paper.svg"];
-
-for (const name of BACKGROUNDS) {
-  test(`public/backgrounds/${name} exists, is a valid SVG and is under 10 KB`, () => {
-    const p = join(WEB_ROOT, "public", "backgrounds", name);
-    assert.ok(existsSync(p), `${name} missing`);
-    const size = statSync(p).size;
-    assert.ok(size > 200 && size < 10 * 1024, `${name} is ${size} bytes`);
-    const svg = readFileSync(p, "utf8");
-    assert.match(svg, /^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    assert.match(svg, /<\/svg>\s*$/);
-    assert.doesNotMatch(svg, /<script|href="http/i, "background SVG must be static and self-contained");
-  });
-}
-
-test("stylesheet references both backgrounds with root-relative public paths", () => {
-  assert.match(css, /url\("\/backgrounds\/jharokha-dusk\.svg"\)/);
-  assert.match(css, /url\("\/backgrounds\/jaali-paper\.svg"\)/);
-});
-
-test("public backgrounds match the approved mockup assets", () => {
-  for (const name of BACKGROUNDS) {
-    const mock = join(WEB_ROOT, "..", "docs", "mockups", "assets", name);
-    if (!existsSync(mock)) continue;
-    assert.equal(readFileSync(join(WEB_ROOT, "public", "backgrounds", name), "utf8"), readFileSync(mock, "utf8"));
-  }
+test("viewport allows pinch zoom", () => {
+  assert.doesNotMatch(layout, /maximumScale/);
+  assert.doesNotMatch(layout, /userScalable/);
 });

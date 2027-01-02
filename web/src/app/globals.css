@@ -1,156 +1,181 @@
 @import "tailwindcss";
 
 /*
- * Kanjoos-e-Azam · "Jharokha Dusk" design tokens (docs/DESIGN_REVAMP_PLAN.md §3).
- * Dark mode works through these tokens alone: components use token utilities
- * (bg-sheet, text-ink, border-line, bg-jade-soft …) or var(--token), never
- * hard-coded palette classes. tests/design-guard.test.mjs enforces this.
+ * Kanjoos-e-Azam design tokens (docs/ANTI_SLOP_REDESIGN_PLAN.md section 4.1).
+ * Cool ruled paper, ballpoint-blue accent, red and green only on real deltas.
+ * mobile/src/theme/tokens.ts mirrors these values; tests/theme-tokens.test.mjs keeps them in step.
  */
 
 :root,
 html[data-theme="light"] {
-  /* Dusk palette */
-  --night: #151638;
-  --violet: #3b2a5e;
-  --rose: #c85a76;
-  --saffron: #f2a541;
-  --brass: #d9a55b;
-  --jade: #1f9e7a;
-  --vermilion: #d9502f;
-  --indigo: #4b47a8;
-
-  /* Canvas, panels, text */
-  --parch: #f7f0e4;
-  --sheet: rgba(255, 252, 246, 0.78);
-  --sheet-solid: #fffcf6;
-  --well: rgba(255, 255, 255, 0.62);
-  --field: #fffdf8;
-  --sidebar: rgba(241, 232, 216, 0.55);
-  --ink: #1e1b17;
-  --ink-2: #514a40;
-  --ink-3: #6e665a; /* darkened from the mockup's #857C6E for AA (5.0:1 on parchment) */
-  --line: rgba(80, 62, 34, 0.13);
-  --line-strong: rgba(80, 62, 34, 0.26);
-  --on-accent: #ffffff;
-
-  /* Tier tints (backgrounds) and tier inks (AA text on parchment and on the tint) */
-  --jade-soft: #ddf1e9;
-  --brass-soft: #f3e3c3;
-  --verm-soft: #f8e1d9;
-  --indigo-soft: #e5e4f6;
-  --rose-soft: #f6e1e7;
-  --saffron-soft: #fcebd0;
-  --jade-ink: #12735a;
-  --brass-ink: #855a17;
-  --verm-ink: #ad3b1e;
-  --indigo-ink: #3f3b98;
-  --rose-ink: #9f3f59;
-
-  /* Always-dark hero surfaces (masthead, voice sheet, Munim-ji, auth) */
-  --hero-ink: #fff4e2;
-  --hero-ink-2: rgba(255, 244, 226, 0.8);
-  --hero-ink-3: rgba(255, 231, 194, 0.72);
-  --hero-glass: rgba(21, 22, 56, 0.38);
-  --hero-line: rgba(255, 231, 194, 0.2);
-  --hero-accent: #ffc98a;
-  --cream-ink: #1e1b17; /* text on cream (hero-ink) surfaces, both themes */
-
-  /* Voice CTA gradient (fixed in both themes so white text stays AA) */
-  --cta-a: #c4451f;
-  --cta-b: #b34d69;
-  --focus: #c4451f;
-  --active: #ad3b1e;
-  --shadow-soft: 0 1px 0 var(--line), 0 12px 32px -24px rgba(80, 62, 34, 0.45);
-
-  /* Self-hosted fonts (next/font in layout.tsx sets the --font-* variables on <html>) */
-  --serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
-  --sans: var(--font-jakarta), var(--font-deva), var(--font-tamil), var(--font-telugu), var(--font-bengali),
-    var(--font-kannada), var(--font-malayalam), var(--font-gujarati), system-ui, -apple-system, sans-serif;
-  --mono: var(--font-jbmono), ui-monospace, SFMono-Regular, monospace;
-
-  /* Legacy aliases kept so any remaining var() reference still themes */
-  --bg-canvas: var(--parch);
-  --bg-sidebar: var(--sidebar);
-  --bg-surface: var(--sheet);
-  --bg-elevated: var(--sheet-solid);
-  --bg-inset: var(--well);
-  --text-primary: var(--ink);
-  --text-secondary: var(--ink-2);
-  --text-muted: var(--ink-3);
-  --border-subtle: var(--line);
-  --border-strong: var(--line-strong);
-  --accent-jade: var(--jade-ink);
-  --accent-jade-soft: var(--jade-soft);
-  --accent-vermilion: var(--verm-ink);
-  --accent-vermilion-soft: var(--verm-soft);
-  --accent-brass: var(--brass-ink);
-  --accent-brass-soft: var(--brass-soft);
-  --accent-indigo: var(--indigo-ink);
+  --paper: #F3F5F8;
+  --sheet: #FBFCFD;
+  --raised: #E8EBF0;
+  --deep: #EBEEF2;
+  --ink-1: #121722;
+  --ink-2: #444E60;
+  --ink-3: #5C6576;
+  --edge: #7A8393;
+  --rule: rgba(18, 23, 34, 0.10);
+  --rule-strong: rgba(18, 23, 34, 0.22);
+  --accent: #0A47A8;
+  --accent-hover: #083B8C;
+  --accent-ink: #F7F9FC;
+  --accent-wash: #E3EBF7;
+  --spent: #A3342B;
+  --saved: #1C6E47;
+  --want: #858E9D;
+  --focus: #0A47A8;
 
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --night: #0e0c1e;
-  --violet: #2a2148;
-  --rose: #e07a93;
-  --saffron: #ffc98a;
-  --brass: #e5af56;
-  --jade: #34c79b;
-  --vermilion: #ef6746;
-  --indigo: #8d8ff7;
-
-  --parch: #100e1c;
-  --sheet: rgba(255, 255, 255, 0.05);
-  --sheet-solid: #1a1729;
-  --well: rgba(255, 255, 255, 0.04);
-  --field: rgba(255, 255, 255, 0.06);
-  --sidebar: rgba(255, 255, 255, 0.025);
-  --ink: #fff4e2;
-  --ink-2: rgba(255, 244, 226, 0.78);
-  --ink-3: rgba(255, 244, 226, 0.6);
-  --line: rgba(255, 231, 194, 0.12);
-  --line-strong: rgba(255, 231, 194, 0.24);
-  --on-accent: #0e0c1e;
-
-  --jade-soft: rgba(52, 199, 155, 0.14);
-  --brass-soft: rgba(229, 175, 86, 0.14);
-  --verm-soft: rgba(239, 103, 70, 0.15);
-  --indigo-soft: rgba(141, 143, 247, 0.16);
-  --rose-soft: rgba(224, 122, 147, 0.15);
-  --saffron-soft: rgba(255, 201, 138, 0.14);
-  --jade-ink: #34c79b;
-  --brass-ink: #e5af56;
-  --verm-ink: #ef6746;
-  --indigo-ink: #a3a5ff;
-  --rose-ink: #e989a0;
-
-  --hero-glass: rgba(14, 12, 30, 0.42);
-  --focus: #ffc98a;
-  --active: #ffc98a;
-  --shadow-soft: 0 1px 0 var(--line), 0 18px 40px -28px rgba(0, 0, 0, 0.8);
+  --paper: #101318;
+  --sheet: #161A21;
+  --raised: #1F242D;
+  --deep: #0B0D11;
+  --ink-1: #ECEEF2;
+  --ink-2: #A3AAB6;
+  --ink-3: #858D9B;
+  --edge: #6B7382;
+  --rule: rgba(236, 238, 242, 0.09);
+  --rule-strong: rgba(236, 238, 242, 0.20);
+  --accent: #6E9CFF;
+  --accent-hover: #8AB0FF;
+  --accent-ink: #0A1224;
+  --accent-wash: #17233A;
+  --spent: #EC8D84;
+  --saved: #5FAF88;
+  --want: #6B7382;
+  --focus: #8AB0FF;
 
   color-scheme: dark;
 }
 
-/* Token utilities: bg-sheet, text-ink-2, border-line, bg-jade-soft, text-verm-ink … */
+:root {
+  --need: var(--ink-2);
+
+  /* Fonts from src/app/fonts.ts (next/font/local). Latin first, then each script by unicode-range. */
+  --stack-indic: var(--font-noto-deva), var(--font-noto-beng), var(--font-noto-guru), var(--font-noto-gujr),
+    var(--font-noto-orya), var(--font-noto-taml), var(--font-noto-telu), var(--font-noto-knda), var(--font-noto-mlym);
+  --stack-body: var(--font-noto-latin), var(--font-noto-latin-ext), var(--stack-indic), system-ui, sans-serif;
+  --stack-display: var(--font-bricolage), var(--stack-body);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --size-meta: 12px;
+  --size-caption: 13px;
+  --size-body: 15px;
+  --size-sub: 18px;
+  --size-h2: 22px;
+  --size-title: 28px;
+  --size-figure: 40px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-state: 160ms;
+  --dur-sheet: 240ms;
+
+  /* Legacy bridge: old token names point at the new tokens until phases 3 and 4 replace the old classes. */
+  --night: var(--deep);
+  --violet: var(--raised);
+  --rose: var(--accent);
+  --saffron: var(--accent);
+  --brass: var(--ink-2);
+  --jade: var(--saved);
+  --vermilion: var(--spent);
+  --indigo: var(--accent);
+  --parch: var(--paper);
+  --sheet-solid: var(--sheet);
+  --well: var(--raised);
+  --field: var(--paper);
+  --sidebar: var(--sheet);
+  --ink: var(--ink-1);
+  --line: var(--rule);
+  --line-strong: var(--rule-strong);
+  --on-accent: var(--accent-ink);
+  --jade-soft: var(--accent-wash);
+  --brass-soft: var(--raised);
+  --verm-soft: var(--raised);
+  --indigo-soft: var(--accent-wash);
+  --rose-soft: var(--accent-wash);
+  --saffron-soft: var(--accent-wash);
+  --jade-ink: var(--saved);
+  --brass-ink: var(--ink-2);
+  --verm-ink: var(--spent);
+  --indigo-ink: var(--accent);
+  --rose-ink: var(--accent);
+  --hero-ink: var(--ink-1);
+  --hero-ink-2: var(--ink-2);
+  --hero-ink-3: var(--ink-3);
+  --hero-glass: var(--raised);
+  --hero-line: var(--rule);
+  --hero-accent: var(--accent);
+  --cream-ink: var(--ink-1);
+  --cta-a: var(--accent);
+  --cta-b: var(--accent);
+  --active: var(--accent);
+  --shadow-soft: 0 0 0 1px var(--rule);
+  --serif: var(--stack-display);
+  --sans: var(--stack-body);
+  --mono: var(--stack-body);
+}
+
 @theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-raised: var(--raised);
+  --color-deep: var(--deep);
+  --color-ink-1: var(--ink-1);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-edge: var(--edge);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-spent: var(--spent);
+  --color-saved: var(--saved);
+  --color-want: var(--want);
+  --color-focus: var(--focus);
+
+  --text-meta: var(--size-meta);
+  --text-caption: var(--size-caption);
+  --text-body: var(--size-body);
+  --text-sub: var(--size-sub);
+  --text-h2: var(--size-h2);
+  --text-title: var(--size-title);
+  --text-figure: var(--size-figure);
+
+  --font-display: var(--stack-display);
+  --font-body: var(--stack-body);
+
+  /* Legacy bridge utilities (removed with the old classes). */
   --color-night: var(--night);
-  --color-violet: var(--violet);
-  --color-rose: var(--rose);
   --color-saffron: var(--saffron);
   --color-brass: var(--brass);
   --color-jade: var(--jade);
   --color-verm: var(--vermilion);
-  --color-indigo: var(--indigo);
   --color-parch: var(--parch);
-  --color-sheet: var(--sheet);
   --color-sheet-solid: var(--sheet-solid);
   --color-well: var(--well);
   --color-field: var(--field);
   --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-on-accent: var(--on-accent);
@@ -173,7 +198,6 @@ html[data-theme="dark"] {
   --color-hero-accent: var(--hero-accent);
   --color-active: var(--active);
   --color-cream-ink: var(--cream-ink);
-
   --font-serif: var(--serif);
   --font-sans: var(--sans);
   --font-mono: var(--mono);
@@ -191,16 +215,11 @@ body {
 }
 
 body {
-  background-image: url("/backgrounds/jaali-paper.svg");
   background-size: cover;
   background-position: center top;
   background-attachment: fixed;
 }
 
-html[data-theme="dark"] body {
-  background-image: radial-gradient(1100px 620px at 100% 0%, rgba(59, 42, 94, 0.55), transparent 62%),
-    radial-gradient(900px 520px at 0% 100%, rgba(200, 90, 118, 0.12), transparent 60%);
-}
 
 b,
 strong {
@@ -294,7 +313,7 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
     overflow: hidden;
     border-radius: 22px;
     color: var(--hero-ink);
-    background: #2b1f4c url("/backgrounds/jharokha-dusk.svg") center 70% / cover no-repeat;
+    background: var(--sheet);
     box-shadow: 0 30px 60px -34px rgba(40, 20, 60, 0.7);
     isolation: isolate;
   }
@@ -306,13 +325,13 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgba(21, 22, 56, 0.62), rgba(21, 22, 56, 0.18) 62%, rgba(21, 22, 56, 0.05));
+    background: transparent;
     pointer-events: none;
   }
 
   /* Vertical scrim for stacked (mobile) heroes */
   .dusk-hero-v::before {
-    background: linear-gradient(180deg, rgba(21, 22, 56, 0.72), rgba(21, 22, 56, 0.28) 70%, rgba(21, 22, 56, 0.12));
+    background: transparent;
   }
 
   /* Full dark panel (Munim-ji chat, voice sheet, auth): heavy night wash over the sky. */
@@ -320,7 +339,7 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
     position: relative;
     overflow: hidden;
     color: var(--hero-ink);
-    background: #120f24 url("/backgrounds/jharokha-dusk.svg") center bottom / cover no-repeat;
+    background: var(--sheet);
     isolation: isolate;
   }
 
@@ -329,7 +348,7 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(180deg, rgba(14, 12, 30, 0.94) 0%, rgba(14, 12, 30, 0.86) 55%, rgba(14, 12, 30, 0.6) 100%);
+    background: transparent;
     pointer-events: none;
   }
 
@@ -339,7 +358,7 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
     place-items: center;
     flex-shrink: 0;
     border-radius: 11px;
-    background: linear-gradient(150deg, #151638, #3b2a5e 55%, #c85a76);
+    background: var(--accent);
     color: #f3e3c3;
     font-family: var(--serif);
     font-weight: 400;
@@ -481,7 +500,7 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
   }
 
   .btn-voice {
-    background: linear-gradient(120deg, var(--cta-a), var(--cta-b));
+    background: var(--accent);
     color: #ffffff;
     box-shadow: 0 12px 28px -12px rgba(196, 69, 31, 0.7);
   }
@@ -666,13 +685,13 @@ html:not([lang|="en"]) :is(.ledger-kicker, .hero-kicker) {
   .jar-fill {
     height: 100%;
     border-radius: 8px;
-    background: linear-gradient(90deg, var(--saffron), var(--jade));
+    background: var(--ink-2);
     transition: width 0.6s ease;
   }
 
   .skeleton {
     border-radius: 10px;
-    background: linear-gradient(90deg, var(--well) 0%, var(--line) 50%, var(--well) 100%);
+    background: var(--raised);
     background-size: 200% 100%;
     animation: shimmer 1.4s ease-in-out infinite;
   }

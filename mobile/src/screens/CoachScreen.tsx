@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { getApiBase, getToken, mobileApi } from "../lib/api";
 import { playBase64AudioNative, startNativeRecording, stopNativeRecording } from "../lib/audio";
 import { useI18n } from "../lib/i18n";
-import { FONTS, HERO, PALETTE, TYPE, WEIGHT } from "../theme/tokens";
+import { FONTS, HERO, LEGACY_TYPE as TYPE, PALETTE, WEIGHT } from "../theme/tokens";
 import type { UserProfile } from "../types/api";
 
 interface Turn {
